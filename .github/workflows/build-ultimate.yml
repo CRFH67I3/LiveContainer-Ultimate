@@ -82,6 +82,12 @@ jobs:
             curl -fsSL "https://github.com/mahee96/unicorn/releases/download/2.1.4-multiarch/Unicorn.xcframework.zip" -o "$UNICORN_FILE"
           fi
 
+      - name: Patch AnisetteKit SPM checkout (pending ADI session cleanup)
+        if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x SideStorePatches/apply_anisettekit_patch.sh
+          bash SideStorePatches/apply_anisettekit_patch.sh SideStore-patched
+
       - name: Build Patched SideStore.ipa
         if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
         working-directory: SideStore-patched
@@ -97,6 +103,11 @@ jobs:
           make ipa
           mkdir -p ../dist
           cp SideStore.ipa ../dist/SideStore-6c257acf-patched.ipa
+
+      - name: Verify AnisetteKit patch survived SideStore build
+        if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
+        run: |
+          bash SideStorePatches/apply_anisettekit_patch.sh SideStore-patched verify
 
       - name: Check cached StikPairFFI.xcframework
         id: sp-cache

@@ -1,0 +1,114 @@
+diff --git a/Sources/AnisetteClient.swift b/Sources/AnisetteClient.swift
+index 900cc1b..d8488eb 100644
+--- a/Sources/AnisetteClient.swift
++++ b/Sources/AnisetteClient.swift
+@@ -264,30 +264,44 @@ extension AnisetteClient {
+         )
+         verboseLog("[AnisetteKit] start_provision OK — session=\(provResult.session), cpim=\(provResult.cpim.count) bytes")
+ 
+-        verboseLog("[AnisetteKit] Sending CPIM to Apple finish provisioning...")
+-        let (ptm, tk, ptmRinfo) = try await fetchPtmTk(endURL: endURL, cpim: provResult.cpim, identifier: identifier, routingInfo: activeRoutingInfo, headers: customHeaders)
+-        if let ptmRinfo = ptmRinfo { activeRoutingInfo = ptmRinfo }
+-        verboseLog("[AnisetteKit] Got PTM (\(ptm.count) bytes) and TK (\(tk.count) bytes). Running local end_provision...")
++        do {
++            verboseLog("[AnisetteKit] Sending CPIM to Apple finish provisioning...")
++            let (ptm, tk, ptmRinfo) = try await fetchPtmTk(endURL: endURL, cpim: provResult.cpim, identifier: identifier, routingInfo: activeRoutingInfo, headers: customHeaders)
++            if let ptmRinfo = ptmRinfo { activeRoutingInfo = ptmRinfo }
++            verboseLog("[AnisetteKit] Got PTM (\(ptm.count) bytes) and TK (\(tk.count) bytes). Running local end_provision...")
++
++            let adiPb = try await provider.endProvision(
++                libDir: libDir?.path ?? "",
++                provisioningDir: provisioningDir.path,
++                identifier: identifier.uuidBytes,
++                session: provResult.session,
++                ptm: [UInt8](ptm),
++                tk: [UInt8](tk)
++            )
++            verboseLog("[AnisetteKit] end_provision OK — adi.pb size=\(adiPb.count) bytes")
++
++            if let finalRinfo = activeRoutingInfo {
++                setCachedRoutingInfo(finalRinfo, for: identifier)
++                let uuidProvDir = provisioningDir.appendingPathComponent(identifier.uuidString.lowercased())
++                try? FileManager.default.createDirectory(at: uuidProvDir, withIntermediateDirectories: true, attributes: nil)
++                let rinfoURL = uuidProvDir.appendingPathComponent(AnisetteConstants.Files.rinfo)
++                try? finalRinfo.write(to: rinfoURL, atomically: true, encoding: String.Encoding.utf8)
++            }
+ 
+-        let adiPb = try await provider.endProvision(
+-            libDir: libDir?.path ?? "",
+-            provisioningDir: provisioningDir.path,
+-            identifier: identifier.uuidBytes,
+-            session: provResult.session,
+-            ptm: [UInt8](ptm),
+-            tk: [UInt8](tk)
+-        )
+-        verboseLog("[AnisetteKit] end_provision OK — adi.pb size=\(adiPb.count) bytes")
+-
+-        if let finalRinfo = activeRoutingInfo {
+-            setCachedRoutingInfo(finalRinfo, for: identifier)
+-            let uuidProvDir = provisioningDir.appendingPathComponent(identifier.uuidString.lowercased())
+-            try? FileManager.default.createDirectory(at: uuidProvDir, withIntermediateDirectories: true, attributes: nil)
+-            let rinfoURL = uuidProvDir.appendingPathComponent(AnisetteConstants.Files.rinfo)
+-            try? finalRinfo.write(to: rinfoURL, atomically: true, encoding: String.Encoding.utf8)
++            return adiPb
++        } catch {
++            // ADI keeps a started provisioning session in a process-global pending state until it
++            // is finished or destroyed. If anything fails between start_provision and
++            // end_provision (HTTP/network error, Task cancellation, ...), release the session so
++            // that a later retry does not fail with ADI_ERR_PENDING_SESSION (-45063).
++            try? provider.cancelProvision(
++                libDir: libDir?.path ?? "",
++                provisioningDir: provisioningDir.path,
++                identifier: identifier.uuidBytes,
++                session: provResult.session
++            )
++            throw error
+         }
+-
+-        return adiPb
+     }
+ 
+     private func extractRoutingInfo(from response: URLResponse?, data: Data? = nil) -> String? {
+diff --git a/Sources/AnisetteDataProvider.swift b/Sources/AnisetteDataProvider.swift
+index 8a871ac..f56185c 100644
+--- a/Sources/AnisetteDataProvider.swift
++++ b/Sources/AnisetteDataProvider.swift
+@@ -15,11 +15,17 @@ public protocol AnisetteDataProvider: Sendable {
+     func getAnisetteHeaders(libDir: String, provisioningDir: String, identifier: [UInt8], adiPb: [UInt8]) async throws -> AnisetteDataResponse
+     func startProvision(libDir: String, provisioningDir: String, identifier: [UInt8], spim: [UInt8]) async throws -> (cpim: Data, session: UInt32)
+     func endProvision(libDir: String, provisioningDir: String, identifier: [UInt8], session: UInt32, ptm: [UInt8], tk: [UInt8]) async throws -> Data
++    func cancelProvision(libDir: String, provisioningDir: String, identifier: [UInt8], session: UInt32) throws
+ }
+ 
+ public typealias CStringPointer = UnsafeMutablePointer<CChar>
+ 
+ extension AnisetteDataProvider {
++    /// Releases an unfinished ADI provisioning session so the ADI library does not keep it
++    /// pending (which would make every later `startProvision` fail with
++    /// ADI_ERR_PENDING_SESSION / -45063). Providers without an ADI session can ignore this.
++    public func cancelProvision(libDir: String, provisioningDir: String, identifier: [UInt8], session: UInt32) throws {}
++
+     func parseHeadersResponse(code: Int32, outPtr: CStringPointer?, providerName: String) throws -> AnisetteDataResponse {
+         guard let ptr = outPtr else {
+             throw AnisetteError.loaderFailed(reason: "\(providerName) loader returned nil (code: \(code))")
+@@ -96,6 +102,10 @@ public struct UnicornAnisetteDataProvider: AnisetteDataProvider {
+         defer { if let p = outPtr { free_c_string(p) } }
+         return try parseEndProvisionResponse(code: res, outPtr: outPtr, providerName: "Unicorn")
+     }
++
++    public func cancelProvision(libDir: String, provisioningDir: String, identifier: [UInt8], session: UInt32) throws {
++        _ = cancel_provision_uc(libDir, provisioningDir, identifier, session)
++    }
+ }
+ 
+ #if os(macOS)
+@@ -124,5 +134,9 @@ public struct NativeAnisetteDataProvider: AnisetteDataProvider {
+         defer { if let p = outPtr { free_c_string(p) } }
+         return try parseEndProvisionResponse(code: res, outPtr: outPtr, providerName: "Native")
+     }
++
++    public func cancelProvision(libDir: String, provisioningDir: String, identifier: [UInt8], session: UInt32) throws {
++        _ = cancel_provision_c(libDir, provisioningDir, identifier, session)
++    }
+ }
+ #endif

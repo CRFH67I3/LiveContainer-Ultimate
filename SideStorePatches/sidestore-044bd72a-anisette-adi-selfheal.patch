@@ -1,8 +1,17 @@
 diff --git a/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift b/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
-index 03cc650..99dd764 100644
+index 03cc650..8da177f 100644
 --- a/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
 +++ b/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
-@@ -43,6 +43,18 @@ public actor OnDeviceAnisetteManager {
+@@ -14,6 +14,8 @@ public actor OnDeviceAnisetteManager {
+     public static let shared = OnDeviceAnisetteManager()
+ 
+     private let provider: AnisetteDataManager
++    private var isFetchInProgress = false
++    private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
+ 
+     private init() {
+         let baseDir: URL?
+@@ -43,7 +45,45 @@ public actor OnDeviceAnisetteManager {
          provider.isReady()
      }
  
@@ -11,17 +20,44 @@ index 03cc650..99dd764 100644
 +    /// reused an existing keychain blob, we discard it and perform a fresh local provisioning.
 +    private static let recoverableADICodes: Set<Int32> = [
 +        -45061, // ADI_ERR_NOT_PROVISIONED
-+        -45062, // ADI_ERR_ALREADY_PROVISIONED
-+        -45063, // ADI_ERR_INVALID_PROVISIONING
-+        -45025, // ADI_ERR_INVALID_ADI
-+        -45026, // ADI_ERR_INVALID_DSID
-+        -45066  // ADI_ERR_PROVISIONING_EXPIRED
++        -45062, // ADI_ERR_CANNOT_ERASE_NOT_PROVISIONED
++        -45063, // ADI_ERR_PENDING_SESSION
++        -45025, // ADI_ERR_UNKNOWN_SESSION
++        -45026, // ADI_ERR_EMPTY_SESSION
++        -45066  // ADI_ERR_SESSION_ALREADY_DONE
 +    ]
 +
++    /// Actor methods are reentrant across `await`, so two concurrent callers could both start an
++    /// ADI provisioning session; the second one fails with ADI_ERR_PENDING_SESSION (-45063).
++    /// This non-reentrant gate serializes the whole fetch (including the self-heal retry) so the
++    /// next caller observes the freshly saved adi.pb instead of provisioning in parallel.
++    private func acquireFetchSlot() async {
++        if !isFetchInProgress {
++            isFetchInProgress = true
++            return
++        }
++        await withCheckedContinuation { continuation in
++            fetchWaiters.append(continuation)
++        }
++    }
++
++    private func releaseFetchSlot() {
++        if fetchWaiters.isEmpty {
++            isFetchInProgress = false
++        } else {
++            let next = fetchWaiters.removeFirst()
++            next.resume()
++        }
++    }
++
      public func fetchAnisetteData() async throws -> ALTAnisetteData {
++        await acquireFetchSlot()
++        defer { releaseFetchSlot() }
++
          debugLog("[OnDeviceAnisetteManager] [Fetch] Fetching on-device Anisette headers...")
  
-@@ -58,6 +70,24 @@ public actor OnDeviceAnisetteManager {
+         let identifierUUID = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+@@ -58,6 +98,31 @@ public actor OnDeviceAnisetteManager {
              debugLog("[OnDeviceAnisetteManager] [Fetch] No existing adi.pb in Keychain -> local in-memory provisioning will be performed")
          }
  
@@ -38,6 +74,13 @@ index 03cc650..99dd764 100644
 +                    throw Self.localizedError(from: retryError)
 +                }
 +            }
++            if case .adiError(let code, _) = error, code == -45063 {
++                // ADI_ERR_PENDING_SESSION: an earlier provisioning attempt in this process never
++                // completed. The pending session lives in ADI's in-process state, so clear any
++                // on-disk leftovers as well; a full app relaunch starts with a clean ADI state.
++                debugLog("[OnDeviceAnisetteManager] [Fetch] ADI error -45063 (pending ADI session) -> clearing stored provisioning state")
++                resetStoredProvisioningState(identifierUUID: identifierUUID)
++            }
 +            throw Self.localizedError(from: error)
 +        }
 +    }
@@ -46,7 +89,7 @@ index 03cc650..99dd764 100644
          let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
  
          let sourceURLString = UserDefaults.standard.menuAnisetteList.isEmpty ? AnisetteServersManager.defaultSource : UserDefaults.standard.menuAnisetteList
-@@ -81,4 +111,40 @@ public actor OnDeviceAnisetteManager {
+@@ -81,4 +146,42 @@ public actor OnDeviceAnisetteManager {
          debugLog("[OnDeviceAnisetteManager] [Fetch] SUCCESS: AnisetteData generated successfully.")
          return anisetteData
      }
@@ -66,6 +109,8 @@ index 03cc650..99dd764 100644
 +            code = Int(adiCode)
 +            if adiCode == -45061 {
 +                key = "Anisette provisioning failed (-45061): the device is not provisioned. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
++            } else if adiCode == -45063 {
++                key = "Anisette provisioning session is still pending (-45063). Please force-quit SideStore completely, reopen it, and try signing in again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
 +            } else {
 +                key = "Anisette operation failed. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
 +            }
