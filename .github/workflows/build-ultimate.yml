@@ -28,7 +28,7 @@ concurrency:
 jobs:
   build-ultimate:
     name: Build SideStore + StikPairFFI + LiveContainer 3.8.16 (Ultimate)
-    runs-on: xcode-27
+    runs-on: xcode-27-arm64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
