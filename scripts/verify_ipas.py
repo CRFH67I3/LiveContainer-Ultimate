@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forensic automated verification of all LiveContainer 3.8.15 Ultimate IPA editions."""
+"""Forensic automated verification of all LiveContainer 3.8.16 Ultimate IPA editions."""
 
 import hashlib
 import os
@@ -34,10 +34,10 @@ def verify_ipa(path: str, edition: str) -> None:
         assert bad is None, f"Corrupt zip member: {bad}"
         names = set(z.namelist())
 
-        # 1. Verify main Info.plist (version 3.8.15, Bundle ID, Game Mode, ProMotion, URL schemes)
+        # 1. Verify main Info.plist (version 3.8.16, Bundle ID, Game Mode, ProMotion, URL schemes)
         info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
         assert info["CFBundleIdentifier"] == "com.kdt.livecontainer", f"Unexpected Bundle ID: {info['CFBundleIdentifier']}"
-        assert info["CFBundleShortVersionString"] == "3.8.15", f"Unexpected version: {info['CFBundleShortVersionString']}"
+        assert info["CFBundleShortVersionString"] == "3.8.16", f"Unexpected version: {info['CFBundleShortVersionString']}"
         assert info.get("LSSupportsGameMode") is True, "Missing LSSupportsGameMode=true"
         assert info.get("GCSupportsGameMode") is True, "Missing GCSupportsGameMode=true"
         assert info.get("LSApplicationCategoryType") == "public.app-category.games", "Wrong LSApplicationCategoryType"
@@ -66,11 +66,11 @@ def verify_ipa(path: str, edition: str) -> None:
         # 4. Verify embedded patched SideStore 0.7.0 + SideSign memory retention patch compiled in
         ss_info = plistlib.loads(z.read("Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist"))
         ss_ver = ss_info.get("CFBundleShortVersionString", "")
-        assert ss_ver.startswith("0.7.0") and "6c257acf" in ss_ver, f"Unexpected embedded SideStore version: {ss_ver}"
+        assert ss_ver.startswith("0.7.0") and "452e5f97" in ss_ver, f"Unexpected embedded SideStore version: {ss_ver}"
 
-        # 4b. Verify 3.8.15 Security.framework signer migration (no legacy ZSign.dylib or OpenSSL.framework)
-        assert "Payload/LiveContainer.app/Frameworks/ZSign.dylib" not in names, "Legacy ZSign.dylib should be removed in 3.8.15!"
-        assert not any(n.startswith("Payload/LiveContainer.app/Frameworks/OpenSSL.framework/") for n in names), "Legacy OpenSSL.framework should be removed in 3.8.15!"
+        # 4b. Verify Security.framework signer migration (3.8.15+, no legacy ZSign.dylib or OpenSSL.framework)
+        assert "Payload/LiveContainer.app/Frameworks/ZSign.dylib" not in names, "Legacy ZSign.dylib must stay removed (since 3.8.15)!"
+        assert not any(n.startswith("Payload/LiveContainer.app/Frameworks/OpenSSL.framework/") for n in names), "Legacy OpenSSL.framework must stay removed (since 3.8.15)!"
 
         # Search SideStore Mach-O binaries/frameworks for our SideSign retention, fallback & refreshall markers
         marker_found = False
@@ -127,6 +127,16 @@ def verify_ipa(path: str, edition: str) -> None:
         for expected_zh in ("我的应用", "浏览", "资讯"):
             assert has_localized_text(main_zh_blob, expected_zh), f"Compiled Main.storyboardc missing '{expected_zh}'!"
         assert has_localized_text(header_zh_blob, "全部刷新"), "Compiled InstalledAppsCollectionHeaderView.nib missing '全部刷新'!"
+        # Verify SideStore 452e5f97 sidebar/experimental-feature UI strings are localized in zh-Hans
+        ss_zh_table = plistlib.loads(z.read(ss_zh_prefix + "Localizable.strings"))
+        for key in (
+            "SIDEBAR",
+            "Sidebar Tab Group (drag to reorder)",
+            "Share Tab Order With Tab Bar",
+            "Sidebar tab group disabled",
+            "The grouped sidebar didn't work on the last launch (a crash or empty content), so it was switched off and flat tabs are used. Drag-to-reorder in the sidebar is unavailable.",
+        ):
+            assert ss_zh_table.get(key), f"Missing SideStore 452e5f97 zh-Hans key: {key}"
         print(f"  [OK] Embedded SideStore {ss_ver}: retention + fallback + refreshall + native ibtool zh-Hans storyboards verified")
 
         # 5. Verify StikJIT & Built-in StikDebug presence/absence per edition
@@ -146,7 +156,7 @@ def verify_ipa(path: str, edition: str) -> None:
             assert "Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/LCAppInfo.plist" in names, "Missing StikDebugApp LCAppInfo.plist"
             stik_info = plistlib.loads(z.read("Payload/LiveContainer.app/Frameworks/StikJIT.framework/Info.plist"))
             sd_info = plistlib.loads(z.read("Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/Info.plist"))
-            assert sd_info.get("CFBundleShortVersionString") == "3.3.0", f"Unexpected Built-in StikDebug version: {sd_info.get('CFBundleShortVersionString')}"
+            assert sd_info.get("CFBundleShortVersionString") == "3.4.0", f"Unexpected Built-in StikDebug version: {sd_info.get('CFBundleShortVersionString')}"
             languages = set("en zh-Hans zh-Hant ja ko es fr de it pt-BR ru ar hi id th tr vi pl nl uk sv".split())
             assert languages <= ss_locs, f"Missing SideStore languages: {languages - ss_locs}"
             app = "Payload/LiveContainer.app/"
@@ -164,8 +174,18 @@ def verify_ipa(path: str, edition: str) -> None:
                 for key in ("lc.settings.appLanguage", "lc.settings.followSystemLanguage", "lc.common.returnToLiveContainer", "lc.switcher.returnHome", "lc.settings.floatingSwitcher", "lc.settings.floatingSwitcherStartVisible", "lc.settings.floatingSwitcherTrigger"):
                     assert table.get(key), (language, key)
             sd_zh_table = plistlib.loads(z.read(app + "Frameworks/StikDebugApp.framework/zh-Hans.lproj/Localizable.strings"))
-            for key in ("Set Up Loopback VPN", "Start the Loopback VPN", "Open sing-box MT"):
-                assert sd_zh_table.get(key), f"Missing StikDebug 3.3.0 zh-Hans key: {key}"
+            for key in (
+                "Set Up Loopback VPN",
+                "Start the Loopback VPN",
+                "Open sing-box MT",
+                "Connect Loopback VPN",
+                "Download Clash Mi",
+                "Import the profile once. In Clash Mi, select loopback.yaml and turn on the VPN, then return to StikDebug.",
+            ):
+                assert sd_zh_table.get(key), f"Missing StikDebug 3.4.0 zh-Hans key: {key}"
+            sd_zh_hant_table = plistlib.loads(z.read(app + "Frameworks/StikDebugApp.framework/zh-Hant.lproj/Localizable.strings"))
+            for key in ("Connect Loopback VPN", "Download Clash Mi"):
+                assert sd_zh_hant_table.get(key), f"Missing StikDebug 3.4.0 zh-Hant key: {key}"
             url_schemes = {s for item in info.get("CFBundleURLTypes", []) for s in item.get("CFBundleURLSchemes", [])}
             assert "stikdebug" in url_schemes and "stikjit" in url_schemes, f"Missing stikdebug/stikjit URL schemes in {edition}: {url_schemes}"
             print(f"  [OK] {edition} includes StikJIT.framework ({stik_info.get('CFBundleShortVersionString')}) + StikJITHeadless + Built-in StikDebug ({sd_info.get('CFBundleShortVersionString')}) + URL schemes")

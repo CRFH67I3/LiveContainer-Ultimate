@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Packages one LiveContainer 3.8.15 archive + patched SideStore 0.7.0 IPA into a final edition IPA.
+# Packages one LiveContainer 3.8.16 archive + patched SideStore 0.7.0 IPA into a final edition IPA.
 # Usage: package_edition.sh <edition> <archive_path> <sidestore_ipa> <output_ipa> <dylibify_bin> <lc_repo_dir>
 
 EDITION="$1"
@@ -41,13 +41,13 @@ if [ "$EDITION" = "performance" ]; then
   done
 fi
 
-# Stamp clear LCVersionInfo preserving 3.8.15 base provenance
+# Stamp clear LCVersionInfo preserving 3.8.16 base provenance
 GIT_SHORT="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
-VERSION_TAG="Release (3.8.15-${EDITION}/5e25b29+${GIT_SHORT})"
+VERSION_TAG="Release (3.8.16-${EDITION}/8db9124+${GIT_SHORT})"
 /usr/libexec/PlistBuddy -c "Set :LCVersionInfo $VERSION_TAG" "$PLIST" 2>/dev/null || \
   /usr/libexec/PlistBuddy -c "Add :LCVersionInfo string $VERSION_TAG" "$PLIST"
 
-# Inject built-in SideStore Info.plist & Settings.bundle entries (matching official LiveContainer 3.8.15)
+# Inject built-in SideStore Info.plist & Settings.bundle entries (matching official LiveContainer 3.8.16)
 /usr/libexec/PlistBuddy -c 'Delete :ALTAppGroups' "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups array' "$PLIST"
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups:0 string group.com.SideStore.SideStore' "$PLIST"
@@ -83,7 +83,7 @@ ROOT_PLIST="$APP_DIR/Settings.bundle/Root.plist"
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" "$ROOT_PLIST"
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" "$ROOT_PLIST"
 
-# Unpack patched SideStore 0.7.0 (6c257acf) and embed as SideStoreApp.framework
+# Unpack patched SideStore 0.7.0 (452e5f97) and embed as SideStoreApp.framework
 echo "==> Embedding patched SideStoreApp.framework"
 unzip -q "$SIDESTORE_IPA" -d "$WORK_DIR/ss_unpack"
 mv "$WORK_DIR/ss_unpack/Payload/SideStore.app" "$APP_DIR/Frameworks/SideStoreApp.framework"
@@ -126,13 +126,13 @@ mv "$APP_DIR/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension" \
 ldid -S"$LC_REPO_DIR/.github/sidelc/LiveWidgetExtension_adhoc.xml" \
   "$APP_DIR/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension"
 
-# Embed full StikDebug 3.3.0 as StikDebugApp.framework on Ultimate editions (0 extra App IDs)
+# Embed full StikDebug 3.4.0 as StikDebugApp.framework on Ultimate editions (0 extra App IDs)
 if [ "$EDITION" != "performance" ] && [ -n "$STIKDEBUG_IPA" ] && [ -f "$STIKDEBUG_IPA" ]; then
-  echo "==> Embedding StikDebug 3.3.0 as StikDebugApp.framework"
+  echo "==> Embedding StikDebug 3.4.0 as StikDebugApp.framework"
   mkdir -p "$WORK_DIR/sd_unpack"
   unzip -q "$STIKDEBUG_IPA" -d "$WORK_DIR/sd_unpack"
   mv "$WORK_DIR/sd_unpack/Payload/StikDebug.app" "$APP_DIR/Frameworks/StikDebugApp.framework"
-  # Strip KeepAliveWidget.appex bundled in StikDebug 3.3.0+ to guarantee 0 extra App IDs
+  # Strip KeepAliveWidget.appex bundled in StikDebug 3.4.0+ to guarantee 0 extra App IDs
   rm -rf "$APP_DIR/Frameworks/StikDebugApp.framework/PlugIns"
 
   "$DYLIBIFY_BIN" \

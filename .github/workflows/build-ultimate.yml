@@ -1,4 +1,4 @@
-name: Build LiveContainer 3.8.15 Ultimate (Ultimate & Ultimate-ThemeMod)
+name: Build LiveContainer 3.8.16 Ultimate (Ultimate & Ultimate-ThemeMod)
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       release_tag:
         description: "Release tag name (when publish_release is true)"
         type: string
-        default: "v3.8.15.6-ultimate"
+        default: "v3.8.16.1-ultimate"
   push:
     branches: [main]
     paths-ignore:
@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   build-ultimate:
-    name: Build SideStore + StikPairFFI + LiveContainer 3.8.15 (Ultimate + ThemeMod)
+    name: Build SideStore + StikPairFFI + LiveContainer 3.8.16 (Ultimate + ThemeMod)
     runs-on: xcode-27
     steps:
       - name: Checkout repository
@@ -48,8 +48,8 @@ jobs:
         id: ss-ipa-cache
         uses: actions/cache@v4
         with:
-          path: dist/SideStore-6c257acf-patched.ipa
-          key: sidestore-patched-6c257acf-xcode272-${{ hashFiles('SideStorePatches/**') }}
+          path: dist/SideStore-452e5f97-patched.ipa
+          key: sidestore-patched-452e5f97-xcode272-${{ hashFiles('SideStorePatches/**') }}
 
       - name: Restore SideStore SPM / DerivedData cache
         if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
@@ -57,16 +57,16 @@ jobs:
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
-          key: sidestore-spm-6c257acf-v1
+          key: sidestore-spm-452e5f97-v1
           restore-keys: |
             sidestore-spm-
 
-      - name: Clone & Patch SideStore 0.7.0 (6c257acf) + SideSign (752d1ef6)
+      - name: Clone & Patch SideStore 0.7.0 (452e5f97) + SideSign (752d1ef6)
         if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
         run: |
           chmod +x SideStorePatches/apply_sidestore_patches.sh
           bash SideStorePatches/apply_sidestore_patches.sh SideStore-patched
-          sed -E -i '' 's/^MARKETING_VERSION = .*/MARKETING_VERSION = 0.7.0-ultimate+6c257acf/' SideStore-patched/Build.xcconfig
+          sed -E -i '' 's/^MARKETING_VERSION = .*/MARKETING_VERSION = 0.7.0-ultimate+452e5f97/' SideStore-patched/Build.xcconfig
 
       - name: Pre-populate SideStore SPM Binary Artifacts
         if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
@@ -102,7 +102,7 @@ jobs:
             "$PWD/SideStore.xcarchive/Products/Applications/SideStore.app"
           make ipa
           mkdir -p ../dist
-          cp SideStore.ipa ../dist/SideStore-6c257acf-patched.ipa
+          cp SideStore.ipa ../dist/SideStore-452e5f97-patched.ipa
 
       - name: Verify AnisetteKit patch survived SideStore build
         if: steps.ss-ipa-cache.outputs.cache-hit != 'true'
@@ -144,18 +144,18 @@ jobs:
         working-directory: LiveContainer
         run: bash .github/prepare_dependencies.sh
 
-      - name: Download / Cache StikDebug 3.3.0 IPA (for Built-in StikDebug)
+      - name: Download / Cache StikDebug 3.4.0 IPA (for Built-in StikDebug)
         uses: actions/cache@v4
         id: sd-ipa-cache
         with:
-          path: dist/StikDebug-3.3.0.ipa
-          key: stikdebug-ipa-330-v1
+          path: dist/StikDebug-3.4.0.ipa
+          key: stikdebug-ipa-340-v1
 
-      - name: Fetch StikDebug 3.3.0 IPA
+      - name: Fetch StikDebug 3.4.0 IPA
         if: steps.sd-ipa-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p dist
-          curl -fsSL -o dist/StikDebug-3.3.0.ipa "https://github.com/StikDebug/StikDebug/releases/download/3.3.0/StikDebug-3.3.0.ipa"
+          curl -fsSL -o dist/StikDebug-3.4.0.ipa "https://github.com/StikDebug/StikDebug/releases/download/3.4.0/StikDebug-3.4.0.ipa"
 
       - name: Cache Bundled Official DDI (Cryptex & Personalized)
         id: ddi-cache
@@ -219,7 +219,7 @@ jobs:
             exit 1
           fi
 
-      - name: Archive Ultimate Edition (Built-in StikJIT 2.0.1 + StikDebug 3.3.0)
+      - name: Archive Ultimate Edition (Built-in StikJIT 2.0.1 + StikDebug 3.4.0)
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -242,11 +242,11 @@ jobs:
           bash scripts/package_edition.sh \
             ultimate \
             "$PWD/build/archive-ultimate.xcarchive" \
-            "$PWD/dist/SideStore-6c257acf-patched.ipa" \
-            "$PWD/dist/releases/LiveContainer-SideStore-3.8.15-Ultimate.ipa" \
+            "$PWD/dist/SideStore-452e5f97-patched.ipa" \
+            "$PWD/dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa" \
             "$PWD/dylibify" \
             "$PWD/LiveContainer" \
-            "$PWD/dist/StikDebug-3.3.0.ipa"
+            "$PWD/dist/StikDebug-3.4.0.ipa"
 
           BUNDLED_DDI_DIR="$PWD/dist/bundled-ddi" \
           BUILTIN_ANIME_THEME_DYLIB="$PWD/dist/builtin-modules/LCAnimeTheme.dylib" \
@@ -256,17 +256,17 @@ jobs:
           bash scripts/package_edition.sh \
             ultimate-thememod \
             "$PWD/build/archive-ultimate.xcarchive" \
-            "$PWD/dist/SideStore-6c257acf-patched.ipa" \
-            "$PWD/dist/releases/LiveContainer-SideStore-3.8.15-Ultimate-ThemeMod.ipa" \
+            "$PWD/dist/SideStore-452e5f97-patched.ipa" \
+            "$PWD/dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa" \
             "$PWD/dylibify" \
             "$PWD/LiveContainer" \
-            "$PWD/dist/StikDebug-3.3.0.ipa"
+            "$PWD/dist/StikDebug-3.4.0.ipa"
 
       - name: Forensically Verify Both Editions
         run: |
           python3 scripts/verify_ipas.py \
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate.ipa \
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate-ThemeMod.ipa
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa \
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa
           (cd dist/releases && shasum -a 256 *.ipa > SHA256SUMS.txt)
           cat dist/releases/SHA256SUMS.txt
 
@@ -283,10 +283,10 @@ jobs:
       - name: Upload Ultimate & Ultimate-ThemeMod IPAs
         uses: actions/upload-artifact@v4
         with:
-          name: LiveContainer-3.8.15-Ultimate-Editions
+          name: LiveContainer-3.8.16-Ultimate-Editions
           path: |
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate.ipa
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate-ThemeMod.ipa
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa
             dist/releases/SHA256SUMS.txt
 
       - name: Publish GitHub Release (Optional)
@@ -296,19 +296,20 @@ jobs:
         run: |
           TAG="${{ inputs.release_tag }}"
           cat > dist/releases/release_notes.md <<'EOF'
+          - **同步上游更新**：合并上游 LiveContainer **3.8.16**（`8db9124`）；内置 SideStore 升级至 `452e5f97`（新增 iPad 边栏标签组与实验特性开关，已补全简体/繁体中文）；内置 StikDebug 升级至 **3.4.0**（回环 VPN 配置改用 Clash Mi 与 `loopback.yaml`，新增连接重试协调与实时活动提示，已补全中文翻译）。
           - **更新内置 [`LCAnimeTheme v1.4.4`](https://github.com/123huaiyy/LCAnimeTheme/releases/tag/v1.4.4)**（`Ultimate-ThemeMod`）：
             - 修复横屏下布局切换被覆盖的问题，支持横屏布局策略选择；新增横幅磁贴、聚合文件夹、精选混合桌面共 9 种布局，支持背景图裁剪与图标圆角规范化。
             - 同步 iOS 26 底部/顶部液态玻璃明暗及主题色调、修复设置开关色彩、搜索框文字截断与聚合文件夹点击问题；ThemeMod 下隐藏原版重复「App」大标题与搜索框。
           - **更新内置 [`LCQuickSwitcher v1.1.0`](https://github.com/123huaiyy/LCQuickSwitcher/releases/tag/v1.1.0)**（`Ultimate-ThemeMod`）：
             - 新增双指长按（0.35s）与三指轻点手势，支持悬浮球面板内直接切换触发方式、大小与默认显隐，修复旧版呼出卡顿并移除 `makeKeyAndVisible` 抢焦点。
-          - **内置 StikDebug 3.3.0 返回键修复**（双版本均包含）：
+          - **内置 StikDebug 3.4.0 返回键修复**（双版本均包含）：
             - 恢复像 SideStore 一致的左上角导航栏 `escape` 返回按钮，避开与 StikDebug 原有左上角按钮重叠导致的同触闪退。
           EOF
           gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" \
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate.ipa \
-            dist/releases/LiveContainer-SideStore-3.8.15-Ultimate-ThemeMod.ipa \
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa \
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa \
             dist/releases/SHA256SUMS.txt \
-            --title "LiveContainer 3.8.15 Ultimate ($TAG)" \
+            --title "LiveContainer 3.8.16 Ultimate ($TAG)" \
             --notes-file dist/releases/release_notes.md \
             --latest

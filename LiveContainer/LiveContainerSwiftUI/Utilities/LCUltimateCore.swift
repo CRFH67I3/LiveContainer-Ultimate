@@ -320,13 +320,13 @@ enum LCEditionInfo {
 
 #if LC_ULTIMATE_DEBUG
     static let isDebugEdition = true
-    static let editionName = "3.8.15 Ultimate Debug"
+    static let editionName = "3.8.16 Ultimate Debug"
 #elseif LC_ENABLE_BUILTIN_STIKJIT
     static let isDebugEdition = false
-    static let editionName = "3.8.15 Ultimate"
+    static let editionName = "3.8.16 Ultimate"
 #else
     static let isDebugEdition = false
-    static let editionName = "3.8.15 Performance"
+    static let editionName = "3.8.16 Performance"
 #endif
 
     static var defaultJITEnabler: JITEnablerType {
@@ -1510,7 +1510,7 @@ struct LCUltimateDiagnosticSnapshot {
 
         return LCUltimateDiagnosticSnapshot(
             editionName: LCEditionInfo.editionName,
-            appVersion: (info["CFBundleShortVersionString"] as? String) ?? "3.8.15",
+            appVersion: (info["CFBundleShortVersionString"] as? String) ?? "3.8.16",
             bundleID: (info["CFBundleIdentifier"] as? String) ?? "",
             iosVersion: iosVersion,
             physicalMemoryBytes: (raw["physicalMemoryBytes"] as? NSNumber)?.uint64Value ?? ProcessInfo.processInfo.physicalMemory,

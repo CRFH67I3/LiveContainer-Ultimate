@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Clones exact LiveContainer/SideStore@6c257acf + submodules (SideSign@752d1ef6)
-# and applies our source-level patches (memory entitlements, Anisette v3 identifier
-# encoding compatibility, database start idempotency, tiered portal fallback,
-# refresh-all deeplink, zh-Hans helpers + full UI coverage, minimuxer pairing-file
-# ambiguous-format auto-resolve, on-device Anisette stale adi.pb self-heal).
+# Clones exact SideStore/SideStore@452e5f97 (upstream develop, includes iPad sidebar)
+# + submodules (SideSign@752d1ef6) and applies the LiveContainer support commits
+# (bundle-id deeplink routing, nightly CI prepopulate) plus our source-level patches
+# (memory entitlements, Anisette v3 identifier encoding compatibility, database start
+# idempotency, tiered portal fallback, refresh-all deeplink, zh-Hans helpers + full
+# UI coverage, minimuxer pairing-file ambiguous-format auto-resolve, on-device
+# Anisette stale adi.pb self-heal, sidebar alert localization).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${1:-SideStore-patched}"
-SIDESTORE_COMMIT="6c257acf15ef95a47759aaf4ff73819d5305d03a"
+SIDESTORE_COMMIT="452e5f97796e8feae1725e7b15f4b1b0923c8a08"
 EXPECTED_SIDESIGN_COMMIT="752d1ef602aa792a432ffa1e71646dc1ecf7363c"
 EXPECTED_MINIMUXER_COMMIT="f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"
 
 rm -rf "$TARGET_DIR"
 mkdir -p "$TARGET_DIR"
 
-echo "==> Cloning LiveContainer/SideStore @ $SIDESTORE_COMMIT"
+echo "==> Cloning SideStore/SideStore @ $SIDESTORE_COMMIT"
 git -C "$TARGET_DIR" init -q
-git -C "$TARGET_DIR" remote add origin https://github.com/LiveContainer/SideStore.git
+git -C "$TARGET_DIR" remote add origin https://github.com/SideStore/SideStore.git
 git -C "$TARGET_DIR" fetch --depth=1 origin "$SIDESTORE_COMMIT"
 git -C "$TARGET_DIR" checkout -q FETCH_HEAD
 
@@ -55,6 +57,10 @@ echo "==> Applying minimuxer pairing file ambiguous-format auto-resolve patch (i
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply --check "$SCRIPT_DIR/minimuxer-f7799c48-pairing-ambiguous-autoresolve.patch"
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply "$SCRIPT_DIR/minimuxer-f7799c48-pairing-ambiguous-autoresolve.patch"
 
+echo "==> Applying LiveContainer support commits (bundle-id URL routing, nightly CI artifact prepopulate)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-livecontainer-support.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-livecontainer-support.patch"
+
 echo "==> Applying SideStore database start idempotency patch (avoid NSCocoaErrorDomain 134081 on retry)"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
@@ -66,6 +72,10 @@ git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-memory-entitlement-fa
 echo "==> Applying SideStore one-tap refreshall deeplink patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-refreshall-deeplink.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-refreshall-deeplink.patch"
+
+echo "==> Applying SideStore sidebar tab group alert localization patch"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-tabbar-alert-localization.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-tabbar-alert-localization.patch"
 
 echo "==> Applying SideStore zh-Hans SwiftUI localization helper patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-swiftui.patch"

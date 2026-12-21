@@ -1269,3 +1269,9 @@
 "DAYS" = "天";
 "day" = "天";
 "days" = "天";
+"SIDEBAR" = "側邊欄";
+"Sidebar Tab Group (drag to reorder)" = "側邊欄標籤組（拖曳排序）";
+"Share Tab Order With Tab Bar" = "與底部標籤列共享順序";
+"Needs a relaunch. On: the sidebar rows can be dragged to reorder, but the tab bar shows a single SideStore group. Off: all tabs show in the tab bar." = "需要重新啟動。開啟：側邊欄列可拖曳排序，但底部標籤列只顯示一個 SideStore 分組。關閉：所有標籤頁都顯示在底部標籤列中。";
+"Sidebar tab group disabled" = "側邊欄標籤組已停用";
+"The grouped sidebar didn't work on the last launch (a crash or empty content), so it was switched off and flat tabs are used. Drag-to-reorder in the sidebar is unavailable." = "上次啟動時分組側邊欄未能正常運作（發生當機或內容為空），因此已將其關閉並改用一般標籤頁。側邊欄中的拖曳排序暫時無法使用。";

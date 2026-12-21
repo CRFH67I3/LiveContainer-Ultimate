@@ -1597,3 +1597,9 @@
 "Anisette operation failed. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server." = "Anisette 操作失败。请检查网络连接后重试；若问题持续，请在设置中清除 Anisette 数据，或改用远程 Anisette 服务器。";
 "Anisette server request failed. Please check your network connection and try again." = "Anisette 服务器请求失败。请检查网络连接后重试。";
 "Anisette provisioning session is still pending (-45063). Please force-quit SideStore completely, reopen it, and try signing in again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server." = "Anisette 预置会话仍处于挂起状态（-45063）。请彻底退出 SideStore 后重新打开，再次尝试登录；若问题持续，请在设置中清除 Anisette 数据，或改用远程 Anisette 服务器。";
+"SIDEBAR" = "边栏";
+"Sidebar Tab Group (drag to reorder)" = "边栏标签组（拖动排序）";
+"Share Tab Order With Tab Bar" = "与底部标签栏共享顺序";
+"Needs a relaunch. On: the sidebar rows can be dragged to reorder, but the tab bar shows a single SideStore group. Off: all tabs show in the tab bar." = "需要重新启动。开启：边栏行可拖动排序，但底部标签栏只显示一个 SideStore 分组。关闭：所有标签页都显示在底部标签栏中。";
+"Sidebar tab group disabled" = "边栏标签组已禁用";
+"The grouped sidebar didn't work on the last launch (a crash or empty content), so it was switched off and flat tabs are used. Drag-to-reorder in the sidebar is unavailable." = "上次启动时分组边栏未能正常工作（发生崩溃或内容为空），因此已将其关闭并改用普通标签页。边栏中的拖动排序暂不可用。";
