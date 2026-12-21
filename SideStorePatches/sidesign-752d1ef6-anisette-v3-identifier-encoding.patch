@@ -1,0 +1,167 @@
+diff --git a/Sources/Anisette/RemoteAnisetteDataProvider.swift b/Sources/Anisette/RemoteAnisetteDataProvider.swift
+index 26c596a..3526d96 100644
+--- a/Sources/Anisette/RemoteAnisetteDataProvider.swift
++++ b/Sources/Anisette/RemoteAnisetteDataProvider.swift
+@@ -46,6 +46,55 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+ 
+     private static let sessionManager = ProvisioningSessionManager()
+ 
++    // Some anisette-v3 servers (e.g. Dadoum's anisette-v3-server) decode `identifier`
++    // as standard Base64 of the raw identifier bytes, while the public SideStore node
++    // has historically accepted the lowercase hex form this client used to send.
++    // Start with hex (unchanged behavior), and retry/remember Base64 per server when
++    // the server rejects the identifier, so strict self-hosted servers work too.
++    private enum IdentifierEncoding: String, Sendable {
++        case hex
++        case base64
++
++        var fallback: IdentifierEncoding { self == .hex ? .base64 : .hex }
++
++        func encode(_ identifier: [UInt8]) -> String {
++            switch self {
++            case .hex:
++                return identifier.map { String(format: "%02x", $0) }.joined()
++            case .base64:
++                return Data(identifier).base64EncodedString()
++            }
++        }
++    }
++
++    private final class IdentifierEncodingCache: @unchecked Sendable {
++        private let lock = NSLock()
++        private var preferred: [String: IdentifierEncoding] = [:]
++
++        func preferredEncoding(for serverURL: URL) -> IdentifierEncoding {
++            self.lock.withLock { self.preferred[serverURL.absoluteString] ?? .hex }
++        }
++
++        func remember(_ encoding: IdentifierEncoding, for serverURL: URL) {
++            self.lock.withLock { self.preferred[serverURL.absoluteString] = encoding }
++        }
++    }
++
++    private static let encodingCache = IdentifierEncodingCache()
++
++    private struct InvalidRemoteIdentifier: Error {}
++
++    private static func looksLikeIdentifierFailure(_ message: String) -> Bool {
++        let lowered = message.lowercased()
++        return lowered.contains("identifier")
++            || lowered.contains("base64")
++            || lowered.contains("invalid character")
++            || lowered.contains("invalid symbol")
++            || lowered.contains("invalid padding")
++            || lowered.contains("invalid last symbol")
++            || lowered.contains("invalid length")
++    }
++
+     public init(serverURL: URL) {
+         self.serverURL = serverURL
+     }
+@@ -56,12 +105,14 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+         identifier: [UInt8],
+         adiPb: [UInt8]
+     ) async throws -> AnisetteDataResponse {
+-        let cleanIdentifier = identifier.map { String(format: "%02x", $0) }.joined()
+         let baseURL = serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+ 
+         // 1. If adiPb is present, attempt v3 /v3/get_headers
+-        if !adiPb.isEmpty {
+-            if let v3HeadersURL = URL(string: "\(baseURL)/\(Constants.URLs.v3GetHeaders)") {
++        if !adiPb.isEmpty, let v3HeadersURL = URL(string: "\(baseURL)/\(Constants.URLs.v3GetHeaders)") {
++            let preferred = Self.encodingCache.preferredEncoding(for: serverURL)
++            var identifierError: Error?
++
++            for encoding in [preferred, preferred.fallback] {
+                 var postReq = URLRequest(url: v3HeadersURL)
+                 postReq.timeoutInterval = Constants.Anisette.remoteRequestTimeout
+                 postReq.httpMethod = "POST"
+@@ -69,20 +120,33 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+                 postReq.cachePolicy = .reloadIgnoringLocalCacheData
+ 
+                 let payload: [String: String] = [
+-                    "identifier": cleanIdentifier,
++                    "identifier": encoding.encode(identifier),
+                     "adi_pb": Data(adiPb).base64EncodedString()
+                 ]
+                 postReq.httpBody = try JSONSerialization.data(withJSONObject: payload)
+ 
+-                if let (data, response) = try? await URLSession.shared.data(for: postReq),
+-                   let httpResp = response as? HTTPURLResponse, httpResp.isSuccess,
+-                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+-                    if let result = json["result"], result == "GetHeadersError" {
+-                        let msg = json["message"] ?? "GetHeadersError"
++                guard let (data, response) = try? await URLSession.shared.data(for: postReq),
++                      let httpResp = response as? HTTPURLResponse, httpResp.isSuccess,
++                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
++                    // Keep the legacy v1 fallback below for servers without a working v3 endpoint.
++                    break
++                }
++
++                if let result = json["result"], result == "GetHeadersError" {
++                    let msg = json["message"] ?? "GetHeadersError"
++                    guard Self.looksLikeIdentifierFailure(msg) else {
+                         throw AnisetteError.badServerResponse(statusCode: -1, payload: msg)
+                     }
+-                    return try AnisetteDataResponse(from: json)
++                    identifierError = AnisetteError.badServerResponse(statusCode: -1, payload: msg)
++                    continue
+                 }
++
++                Self.encodingCache.remember(encoding, for: serverURL)
++                return try AnisetteDataResponse(from: json)
++            }
++
++            if let identifierError {
++                throw identifierError
+             }
+         }
+ 
+@@ -110,6 +174,28 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+         provisioningDir: String,
+         identifier: [UInt8],
+         spim: [UInt8]
++    ) async throws -> (cpim: Data, session: UInt32) {
++        let preferred = Self.encodingCache.preferredEncoding(for: serverURL)
++        var identifierError: Error?
++
++        for encoding in [preferred, preferred.fallback] {
++            do {
++                let result = try await self.startProvision(identifier: identifier, spim: spim, encoding: encoding)
++                Self.encodingCache.remember(encoding, for: serverURL)
++                return result
++            } catch is InvalidRemoteIdentifier {
++                identifierError = AnisetteError.badServerResponse(statusCode: -1, payload: "Unexpected remote provisioning step: InvalidIdentifier")
++                continue
++            }
++        }
++
++        throw identifierError ?? AnisetteError.invalidAnisetteData
++    }
++
++    private func startProvision(
++        identifier: [UInt8],
++        spim: [UInt8],
++        encoding: IdentifierEncoding
+     ) async throws -> (cpim: Data, session: UInt32) {
+         let baseURL = serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+         guard let httpURL = URL(string: "\(baseURL)/\(Constants.URLs.v3ProvisioningSession)"),
+@@ -124,7 +210,7 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+         let webSocketTask = URLSession.shared.webSocketTask(with: webSocketURL)
+         webSocketTask.resume()
+ 
+-        let cleanIdentifier = identifier.map { String(format: "%02x", $0) }.joined()
++        let cleanIdentifier = encoding.encode(identifier)
+ 
+         do {
+             while true {
+@@ -137,6 +223,9 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
+                 case "GiveIdentifier":
+                     try await sendWebSocketJSON(["identifier": cleanIdentifier], to: webSocketTask)
+ 
++                case "InvalidIdentifier":
++                    throw InvalidRemoteIdentifier()
++
+                 case "GiveStartProvisioningData":
+                     let spimBase64 = Data(spim).base64EncodedString()
+                     try await sendWebSocketJSON(["spim": spimBase64], to: webSocketTask)

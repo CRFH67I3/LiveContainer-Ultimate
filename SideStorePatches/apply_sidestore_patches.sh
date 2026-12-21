@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # Clones exact LiveContainer/SideStore@6c257acf + submodules (SideSign@752d1ef6)
-# and applies our source-level memory entitlement retention & tiered fallback patches.
+# and applies our source-level patches (memory entitlements, Anisette v3 identifier
+# encoding compatibility, database start idempotency, tiered portal fallback,
+# refresh-all deeplink, zh-Hans helpers).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${1:-SideStore-patched}"
@@ -33,6 +35,10 @@ echo "==> Applying SideSign memory entitlement retention patch"
 git -C "$TARGET_DIR/Dependencies/SideSign" apply --check "$SCRIPT_DIR/sidesign-752d1ef6-keep-memory-entitlements.patch"
 git -C "$TARGET_DIR/Dependencies/SideSign" apply "$SCRIPT_DIR/sidesign-752d1ef6-keep-memory-entitlements.patch"
 
+echo "==> Applying SideSign Anisette v3 identifier encoding compatibility patch (hex + Base64 fallback)"
+git -C "$TARGET_DIR/Dependencies/SideSign" apply --check "$SCRIPT_DIR/sidesign-752d1ef6-anisette-v3-identifier-encoding.patch"
+git -C "$TARGET_DIR/Dependencies/SideSign" apply "$SCRIPT_DIR/sidesign-752d1ef6-anisette-v3-identifier-encoding.patch"
+
 ACTUAL_MINIMUXER="$(git -C "$TARGET_DIR/Dependencies/minimuxer" rev-parse HEAD)"
 echo "==> minimuxer HEAD: $ACTUAL_MINIMUXER"
 if [ "$ACTUAL_MINIMUXER" != "$EXPECTED_MINIMUXER_COMMIT" ]; then
@@ -43,6 +49,10 @@ fi
 echo "==> Applying minimuxer dual-stack IPv6 + 10.7.0.1 loopback patch"
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply --check "$SCRIPT_DIR/minimuxer-f7799c48-dualstack-loopback.patch"
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply "$SCRIPT_DIR/minimuxer-f7799c48-dualstack-loopback.patch"
+
+echo "==> Applying SideStore database start idempotency patch (avoid NSCocoaErrorDomain 134081 on retry)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
 
 echo "==> Applying SideStore tiered portal fallback & preservation patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-memory-entitlement-fallback.patch"
