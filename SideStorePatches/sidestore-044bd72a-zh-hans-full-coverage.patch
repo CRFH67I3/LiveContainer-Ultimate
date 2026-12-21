@@ -1,0 +1,1482 @@
+diff --git a/AltStore/Components/ToastView.swift b/AltStore/Components/ToastView.swift
+index c796482..75dfcf8 100644
+--- a/AltStore/Components/ToastView.swift
++++ b/AltStore/Components/ToastView.swift
+@@ -84,8 +84,8 @@ class ToastView: UIControl
+ 
+         self.initialize()
+ 
+-        self.textLabel.text = text
+-        self.detailTextLabel.text = detailedText
++        self.textLabel.text = NSLocalizedString(text, comment: "")
++        self.detailTextLabel.text = detailedText.map { NSLocalizedString($0, comment: "") }
+ 
+         self.backgroundColor = .altPrimary
+         self.textLabel.textColor = .white
+diff --git a/AltStore/LaunchViewController.swift b/AltStore/LaunchViewController.swift
+index 2a34628..2440e6e 100644
+--- a/AltStore/LaunchViewController.swift
++++ b/AltStore/LaunchViewController.swift
+@@ -96,7 +96,7 @@ final class LaunchViewController: UIViewController {
+     @MainActor
+     func displayError(_ msg: String) {
+         debugLog("[SideStore] \(msg)")
+-        let alert = UIAlertController(title: "Error launching SideStore", message: msg, preferredStyle: .alert)
++        let alert = UIAlertController(title: NSLocalizedString("Error launching SideStore", comment: ""), message: msg, preferredStyle: .alert)
+         self.present(alert, animated: true)
+     }
+     
+diff --git a/AltStore/Settings/AnisetteServerList.swift b/AltStore/Settings/AnisetteServerList.swift
+index b9148a8..d5c9f7f 100644
+--- a/AltStore/Settings/AnisetteServerList.swift
++++ b/AltStore/Settings/AnisetteServerList.swift
+@@ -99,7 +99,7 @@ final class AnisetteViewModel: ObservableObject {
+                 }
+                 group.addTask {
+                     try await Task.sleep(nanoseconds: 5_000_000_000)
+-                    throw URLError(.timedOut, userInfo: [NSLocalizedDescriptionKey: "Server list fetch timed out after 5 seconds."])
++                    throw URLError(.timedOut, userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("Server list fetch timed out after 5 seconds.", comment: "")])
+                 }
+                 guard let result = try await group.next() else {
+                     throw URLError(.timedOut)
+@@ -115,11 +115,11 @@ final class AnisetteViewModel: ObservableObject {
+             let isOnline = await AnisetteServersManager.shared.isPublicInternetAvailable()
+             let msg: String
+             if !isOnline {
+-                msg = "No Internet Connection. Please check your Wi-Fi or cellular network."
++                msg = NSLocalizedString("No Internet Connection. Please check your Wi-Fi or cellular network.", comment: "")
+             } else if let urlErr = error as? URLError, urlErr.code == .timedOut {
+-                msg = "Connection timed out (5s limit) while reaching '\(self.source)'."
++                msg = String(format: NSLocalizedString("Connection timed out (5s limit) while reaching '%@'.", comment: ""), self.source)
+             } else {
+-                msg = "Failed to fetch catalog from '\(self.source)': \(error.localizedDescription)"
++                msg = String(format: NSLocalizedString("Failed to fetch catalog from '%@': %@", comment: ""), self.source, error.localizedDescription)
+             }
+ 
+             self.isNoInternet = !isOnline
+@@ -143,7 +143,7 @@ final class AnisetteViewModel: ObservableObject {
+             self.importedFileName = filename
+             debugLog("AnisetteViewModel: Imported servers from data: \(filename)")
+         } catch {
+-            self.errorMessage = "Failed to import file: \(error.localizedDescription)"
++            self.errorMessage = String(format: NSLocalizedString("Failed to import file: %@", comment: ""), error.localizedDescription)
+             debugLog("AnisetteViewModel: Import error: \(error)")
+         }
+     }
+@@ -172,7 +172,7 @@ final class AnisetteViewModel: ObservableObject {
+             self.items = resetItems
+             debugLog("AnisetteViewModel: Reset catalog to original uncustomized state.")
+         } catch {
+-            self.errorMessage = "Failed to reset: \(error.localizedDescription)"
++            self.errorMessage = String(format: NSLocalizedString("Failed to reset: %@", comment: ""), error.localizedDescription)
+             debugLog("AnisetteViewModel: Reset error: \(error)")
+         }
+     }
+@@ -293,11 +293,11 @@ struct AnisetteServersView: View {
+                                 .foregroundColor(.orange)
+                                 .padding(.top, 4)
+ 
+-                            Text(viewModel.isNoInternet ? "No Internet Connection" : "Could Not Reach Servers")
++                            Text(NSLocalizedString(viewModel.isNoInternet ? "No Internet Connection" : "Could Not Reach Servers", comment: ""))
+                                 .font(.headline)
+                                 .foregroundColor(.primary)
+ 
+-                            Text(viewModel.errorMessage ?? "No servers available.")
++                            Text(NSLocalizedString(viewModel.errorMessage ?? "No servers available.", comment: ""))
+                                 .font(.caption)
+                                 .foregroundColor(.secondary)
+                                 .multilineTextAlignment(.center)
+@@ -377,7 +377,7 @@ struct AnisetteServersView: View {
+                             SwiftUI.Button {
+                                 viewModel.toggleHide(item: item)
+                             } label: {
+-                                Label(item.isHidden ? "Unhide" : "Hide", systemImage: item.isHidden ? "eye" : "eye.slash")
++                                Label(NSLocalizedString(item.isHidden ? "Unhide" : "Hide", comment: ""), systemImage: item.isHidden ? "eye" : "eye.slash")
+                             }
+                             .tint(item.isHidden ? .blue : .orange)
+                         }
+@@ -409,7 +409,7 @@ struct AnisetteServersView: View {
+                         Text("Catalog File")
+                             .foregroundColor(.primary)
+                         Spacer()
+-                        Text(viewModel.importedFileName ?? "Imported File")
++                        Text(viewModel.importedFileName ?? NSLocalizedString("Imported File", comment: ""))
+                             .font(.subheadline)
+                             .foregroundColor(.secondary)
+                     }
+@@ -589,7 +589,7 @@ struct AnisetteServersView: View {
+                         if let topVC = UIApplication.shared.topViewController() {
+                             TVWebFileTransferManager.shared.startImport(
+                                 acceptedExtensions: ["json"],
+-                                title: "Import Anisette Servers JSON",
++                                title: NSLocalizedString("Import Anisette Servers JSON", comment: ""),
+                                 presentingVC: topVC
+                             ) { fileURL in
+                                 guard let fileURL = fileURL else { return }
+@@ -671,7 +671,7 @@ struct AnisetteServersView: View {
+             SwiftUI.Button("Export Current") {
+                 Task {
+                     if let url = await viewModel.exportCatalog(unmodified: false), let topVC = UIApplication.shared.topViewController() {
+-                        TVWebFileTransferManager.shared.startExport(fileURL: url, title: "Export Anisette Servers JSON", presentingVC: topVC)
++                        TVWebFileTransferManager.shared.startExport(fileURL: url, title: NSLocalizedString("Export Anisette Servers JSON", comment: ""), presentingVC: topVC)
+                     }
+                 }
+             }
+@@ -679,7 +679,7 @@ struct AnisetteServersView: View {
+                 SwiftUI.Button("Export Original") {
+                     Task {
+                         if let url = await viewModel.exportCatalog(unmodified: true), let topVC = UIApplication.shared.topViewController() {
+-                            TVWebFileTransferManager.shared.startExport(fileURL: url, title: "Export Anisette Servers JSON", presentingVC: topVC)
++                            TVWebFileTransferManager.shared.startExport(fileURL: url, title: NSLocalizedString("Export Anisette Servers JSON", comment: ""), presentingVC: topVC)
+                         }
+                     }
+                 }
+@@ -708,11 +708,11 @@ struct AnisetteServersView: View {
+                         pendingImportName = url.lastPathComponent
+                         showingImportAlert = true
+                     } catch {
+-                        viewModel.errorMessage = "Failed to read file: \(error.localizedDescription)"
++                        viewModel.errorMessage = String(format: NSLocalizedString("Failed to read file: %@", comment: ""), error.localizedDescription)
+                     }
+                 }
+             case .failure(let error):
+-                viewModel.errorMessage = "Import failed: \(error.localizedDescription)"
++                viewModel.errorMessage = String(format: NSLocalizedString("Import failed: %@", comment: ""), error.localizedDescription)
+             }
+         }
+         #endif
+diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
+index 6b7a4c2..8d49aee 100644
+--- a/AltStore/Settings/SettingsViewController.swift
++++ b/AltStore/Settings/SettingsViewController.swift
+@@ -1221,21 +1221,21 @@ extension SettingsViewController
+             switch row
+             {
+             case .sendFeedback:
+-                let alertController = UIAlertController(title: "Send Feedback", message: "Choose a method to send feedback:", preferredStyle: .actionSheet)
++                let alertController = UIAlertController(title: NSLocalizedString("Send Feedback", comment: ""), message: NSLocalizedString("Choose a method to send feedback:", comment: ""), preferredStyle: .actionSheet)
+                 
+                 // Option 1: GitHub
+-                alertController.addAction(UIAlertAction(title: "GitHub", style: .default) { _ in
++                alertController.addAction(UIAlertAction(title: NSLocalizedString("GitHub", comment: ""), style: .default) { _ in
+                     self.openWebURL(AppConstants.URLs.sideStoreIssues, preferredTintColor: .altPrimary)
+                 })
+                 
+                 // Option 2: Discord
+-                alertController.addAction(UIAlertAction(title: "Discord", style: .default) { _ in
++                alertController.addAction(UIAlertAction(title: NSLocalizedString("Discord", comment: ""), style: .default) { _ in
+                     self.openWebURL(AppConstants.URLs.sideStoreDiscord, preferredTintColor: .altPrimary)
+                 })
+                 
+                 #if !os(tvOS)
+                 // Option 3: Mail
+-                alertController.addAction(UIAlertAction(title: "Send Email", style: .default) { _ in
++                alertController.addAction(UIAlertAction(title: NSLocalizedString("Send Email", comment: ""), style: .default) { _ in
+                     if MFMailComposeViewController.canSendMail() {
+                         let mailViewController = MFMailComposeViewController()
+                         mailViewController.mailComposeDelegate = self
+@@ -1257,7 +1257,7 @@ extension SettingsViewController
+                 #endif
+                 
+                 // Cancel action
+-                alertController.addAction(UIAlertAction(title: "Cancel", style: .cancel, handler: nil))
++                alertController.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel, handler: nil))
+                 
+                 // For iPad: Set the source view if presenting on iPad to avoid crashes
+                 if let popoverController = alertController.popoverPresentationController {
+diff --git a/AltStore/Sources/SourcesViewController.swift b/AltStore/Sources/SourcesViewController.swift
+index 766ad61..2982ddb 100644
+--- a/AltStore/Sources/SourcesViewController.swift
++++ b/AltStore/Sources/SourcesViewController.swift
+@@ -50,7 +50,7 @@ final class SourcesViewController: UICollectionViewController
+         #endif
+ 
+         // Set title
+-        navigationItem.title = "Sources"
++        navigationItem.title = NSLocalizedString("Sources", comment: "")
+         navigationController?.navigationBar.layoutMargins.left = 20
+         
+         let layout = self.makeLayout()
+diff --git a/SideStore/Core/JIT/SideJITManager.swift b/SideStore/Core/JIT/SideJITManager.swift
+index d69d2af..8c9fd23 100644
+--- a/SideStore/Core/JIT/SideJITManager.swift
++++ b/SideStore/Core/JIT/SideJITManager.swift
+@@ -168,12 +168,12 @@ extension SideJITManager {
+     @MainActor
+     public func presentJITPrompt(presentingVC: UIViewController) {
+         let alert = UIAlertController(
+-            title: "SideJITServer Detected",
+-            message: "Would you like to enable SideJITServer",
++            title: NSLocalizedString("SideJITServer Detected", comment: ""),
++            message: NSLocalizedString("Would you like to enable SideJITServer", comment: ""),
+             preferredStyle: .alert
+         )
+-        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in UserDefaults.standard.isSideJITServerEnabled = true })
+-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
++        alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default) { _ in UserDefaults.standard.isSideJITServerEnabled = true })
++        alert.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel))
+         presentingVC.present(alert, animated: true)
+     }
+ }
+diff --git a/SideStore/Core/tvOS/TVWebFileTransferManager.swift b/SideStore/Core/tvOS/TVWebFileTransferManager.swift
+index e257b2e..3689459 100644
+--- a/SideStore/Core/tvOS/TVWebFileTransferManager.swift
++++ b/SideStore/Core/tvOS/TVWebFileTransferManager.swift
+@@ -60,7 +60,7 @@ public final class TVWebFileTransferManager: @unchecked Sendable {
+         DispatchQueue.main.async{
+             let alert = UIAlertController(
+                 title: title,
+-                message: NSLocalizedString("Open this URL on your iPhone, iPad, or Mac on the same Wi-Fi network to upload:\n\n\(serverURL)", comment: ""),
++                message: String(format: NSLocalizedString("Open this URL on your iPhone, iPad, or Mac on the same Wi-Fi network to upload:\n\n%@", comment: ""), serverURL),
+                 preferredStyle: .alert
+             )
+             alert.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { [weak self] _ in
+@@ -91,7 +91,7 @@ public final class TVWebFileTransferManager: @unchecked Sendable {
+         DispatchQueue.main.async {
+             let alert = UIAlertController(
+                 title: title,
+-                message: NSLocalizedString("Open this URL on your iPhone, iPad, or Mac on the same Wi-Fi network to download '\(fileURL.lastPathComponent)':\n\n\(serverURL)", comment: ""),
++                message: String(format: NSLocalizedString("Open this URL on your iPhone, iPad, or Mac on the same Wi-Fi network to download '%@':\n\n%@", comment: ""), fileURL.lastPathComponent, serverURL),
+                 preferredStyle: .alert
+             )
+             alert.addAction(UIAlertAction(title: NSLocalizedString("Done", comment: ""), style: .default) { [weak self] _ in
+diff --git a/SideStore/Handlers/PipelineHandler.swift b/SideStore/Handlers/PipelineHandler.swift
+index f720526..7c276c9 100644
+--- a/SideStore/Handlers/PipelineHandler.swift
++++ b/SideStore/Handlers/PipelineHandler.swift
+@@ -106,7 +106,7 @@ final class PipelineHandler: PipelineExecutionHandler,
+                 firstSentence = NSLocalizedString("Non-developer Apple IDs are limited to creating 10 App IDs per week.", comment: "")
+             }
+             
+-            let message = firstSentence + " " + NSLocalizedString("Would you like to remove this app's extensions so they don't count towards your limit? There are \(appBundle.appExtensions.count) Extensions", comment: "")
++            let message = firstSentence + " " + String(format: NSLocalizedString("Would you like to remove this app's extensions so they don't count towards your limit? There are %lld Extensions", comment: ""), appBundle.appExtensions.count)
+             
+             let alertController = UIAlertController(title: NSLocalizedString("App Contains Extensions", comment: ""), message: message, preferredStyle: .alert)
+             alertController.addAction(UIAlertAction(title: UIAlertAction.cancel.title, style: UIAlertAction.cancel.style, handler: { _ in
+@@ -181,10 +181,8 @@ final class PipelineHandler: PipelineExecutionHandler,
+         await withCheckedContinuation { continuation in
+             Task { @MainActor in
+                 let alert = UIAlertController(
+-                    title: "Finish Refresh",
+-                    message: """
+-                    To finish refreshing, SideStore must be moved to the background. To do this, you can either go to the Home Screen manually or by hitting Continue. Please reopen SideStore after doing this.
+-                    """,
++                    title: NSLocalizedString("Finish Refresh", comment: ""),
++                    message: NSLocalizedString("To finish refreshing, SideStore must be moved to the background. To do this, you can either go to the Home Screen manually or by hitting Continue. Please reopen SideStore after doing this.", comment: ""),
+                     preferredStyle: .alert
+                 )
+                 alert.addAction(UIAlertAction(title: NSLocalizedString("Continue", comment: ""), style: .default, handler: { _ in
+diff --git a/SideStore/Handlers/SignInFlowHandler.swift b/SideStore/Handlers/SignInFlowHandler.swift
+index c8d2ef0..f452dc0 100644
+--- a/SideStore/Handlers/SignInFlowHandler.swift
++++ b/SideStore/Handlers/SignInFlowHandler.swift
+@@ -758,11 +758,11 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {
+         }
+         
+         return await withCheckedContinuation { continuation in
+-            let alert = UIAlertController(title: "WARNING: Outdated anisette server", message: "We've detected you are using an older anisette server. Using this server has a higher likelihood of locking your account and causing other issues. Are you sure you want to continue?", preferredStyle: UIAlertController.Style.alert)
+-            alert.addAction(UIAlertAction(title: "Continue", style: UIAlertAction.Style.destructive, handler: { action in
++            let alert = UIAlertController(title: NSLocalizedString("WARNING: Outdated anisette server", comment: ""), message: NSLocalizedString("We've detected you are using an older anisette server. Using this server has a higher likelihood of locking your account and causing other issues. Are you sure you want to continue?", comment: ""), preferredStyle: UIAlertController.Style.alert)
++            alert.addAction(UIAlertAction(title: NSLocalizedString("Continue", comment: ""), style: UIAlertAction.Style.destructive, handler: { action in
+                 continuation.resume(returning: true)
+             }))
+-            alert.addAction(UIAlertAction(title: "Cancel", style: UIAlertAction.Style.cancel, handler: { action in
++            alert.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: UIAlertAction.Style.cancel, handler: { action in
+                 continuation.resume(returning: false)
+             }))
+             
+diff --git a/SideStore/Utils/importexport/ImportExport.swift b/SideStore/Utils/importexport/ImportExport.swift
+index 509c0ef..ab0d48c 100644
+--- a/SideStore/Utils/importexport/ImportExport.swift
++++ b/SideStore/Utils/importexport/ImportExport.swift
+@@ -250,7 +250,7 @@ class ImportExport {
+         #else
+         TVWebFileTransferManager.shared.startImport(
+             acceptedExtensions: ["zip", "backup"],
+-            title: "Import App Backup",
++            title: NSLocalizedString("Import App Backup", comment: ""),
+             presentingVC: presentingViewController
+         ) { selectedURL in
+             handleSelectedURL(selectedURL)
+diff --git a/SideStore/Views/Components/ActivityViewController.swift b/SideStore/Views/Components/ActivityViewController.swift
+index 285a38f..35cf63c 100644
+--- a/SideStore/Views/Components/ActivityViewController.swift
++++ b/SideStore/Views/Components/ActivityViewController.swift
+@@ -54,7 +54,7 @@ struct ActivityViewController: UIViewControllerRepresentable {
+         let vc = UIViewController()
+         if let fileURL = activityItems.first(where: { $0 is URL }) as? URL {
+             DispatchQueue.main.async {
+-                TVWebFileTransferManager.shared.startExport(fileURL: fileURL, title: "Export File", presentingVC: vc)
++                TVWebFileTransferManager.shared.startExport(fileURL: fileURL, title: NSLocalizedString("Export File", comment: ""), presentingVC: vc)
+             }
+         }
+         return vc
+diff --git a/SideStore/Views/Components/AppInfoView.swift b/SideStore/Views/Components/AppInfoView.swift
+index 0833852..42ed431 100644
+--- a/SideStore/Views/Components/AppInfoView.swift
++++ b/SideStore/Views/Components/AppInfoView.swift
+@@ -149,7 +149,7 @@ struct AppInfoView: View {
+                 // Provisioning Profile Section
+                 if resignedProfileURL != nil || bundleProfileURL != nil {
+                     Section(header: HStack {
+-                        Text(showResignedProfile ? "Provisioning Profile (Resigned)" : "Provisioning Profile (Bundle)")
++                        Text(NSLocalizedString(showResignedProfile ? "Provisioning Profile (Resigned)" : "Provisioning Profile (Bundle)", comment: ""))
+                         Spacer()
+                         SwiftUI.Button {
+                             showResignedProfile.toggle()
+@@ -175,7 +175,7 @@ struct AppInfoView: View {
+                                 SwiftUI.Button {
+                                     showResignedProfile.toggle()
+                                 } label: {
+-                                    Label(showResignedProfile ? "Switch to Bundle Profile" : "Switch to Resigned Profile",
++                                    Label(NSLocalizedString(showResignedProfile ? "Switch to Bundle Profile" : "Switch to Resigned Profile", comment: ""),
+                                           systemImage: showResignedProfile ? "circle" : "checkmark.circle.fill")
+                                 }
+                                 if let url = activeProfileURL {
+@@ -190,10 +190,10 @@ struct AppInfoView: View {
+                         } else {
+                             HStack {
+                                 VStack(alignment: .leading, spacing: 2) {
+-                                    Text(showResignedProfile ? "No Resigned Profile Cached" : "No Bundle Profile Found")
++                                    Text(NSLocalizedString(showResignedProfile ? "No Resigned Profile Cached" : "No Bundle Profile Found", comment: ""))
+                                         .font(.subheadline)
+                                         .foregroundColor(.secondary)
+-                                    Text("Tap toggle to view \(showResignedProfile ? "bundle" : "resigned") profile")
++                                    Text("Tap toggle to view \(showResignedProfile ? NSLocalizedString("bundle", comment: "") : NSLocalizedString("resigned", comment: "")) profile")
+                                         .font(.caption2)
+                                         .foregroundColor(.secondary)
+                                 }
+@@ -210,7 +210,7 @@ struct AppInfoView: View {
+                 // Info.plist Section
+                 if resignedInfoPlistURL != nil || bundleInfoPlistURL != nil {
+                     Section(header: HStack {
+-                        Text(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)")
++                        Text(NSLocalizedString(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", comment: ""))
+                         Spacer()
+                         SwiftUI.Button {
+                             showResignedInfoPlist.toggle()
+@@ -222,7 +222,7 @@ struct AppInfoView: View {
+                         .buttonStyle(BorderlessButtonStyle())
+                     }) {
+                         if let plist = infoPlist {
+-                            NavigationLink(destination: InfoPlistContainerView(plist: plist, title: showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", plistURL: activeInfoPlistURL)) {
++                            NavigationLink(destination: InfoPlistContainerView(plist: plist, title: NSLocalizedString(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", comment: ""), plistURL: activeInfoPlistURL)) {
+                                 Text("View Info.plist (\(plist.count) keys)")
+                                     .font(.subheadline)
+                             }
+@@ -231,7 +231,7 @@ struct AppInfoView: View {
+                                 SwiftUI.Button {
+                                     showResignedInfoPlist.toggle()
+                                 } label: {
+-                                    Label(showResignedInfoPlist ? "Switch to Bundle Info.plist" : "Switch to Resigned Info.plist",
++                                    Label(NSLocalizedString(showResignedInfoPlist ? "Switch to Bundle Info.plist" : "Switch to Resigned Info.plist", comment: ""),
+                                           systemImage: showResignedInfoPlist ? "circle" : "checkmark.circle.fill")
+                                 }
+                                 if let url = activeInfoPlistURL {
+@@ -246,10 +246,10 @@ struct AppInfoView: View {
+                         } else {
+                             HStack {
+                                 VStack(alignment: .leading, spacing: 2) {
+-                                    Text(showResignedInfoPlist ? "No Resigned Info.plist Cached" : "No Bundle Info.plist Found")
++                                    Text(NSLocalizedString(showResignedInfoPlist ? "No Resigned Info.plist Cached" : "No Bundle Info.plist Found", comment: ""))
+                                         .font(.subheadline)
+                                         .foregroundColor(.secondary)
+-                                    Text("Tap toggle to view \(showResignedInfoPlist ? "bundle" : "resigned") Info.plist")
++                                    Text("Tap toggle to view \(showResignedInfoPlist ? NSLocalizedString("bundle", comment: "") : NSLocalizedString("resigned", comment: "")) Info.plist")
+                                         .font(.caption2)
+                                         .foregroundColor(.secondary)
+                                 }
+@@ -282,7 +282,7 @@ struct AppInfoView: View {
+ 
+                 // Resources Section
+                 Section(header: Text("Resources")) {
+-                    NavigationLink(destination: BundleResourceBrowserView(rootURL: appBundleURL, title: "Bundle Contents")) {
++                    NavigationLink(destination: BundleResourceBrowserView(rootURL: appBundleURL, title: NSLocalizedString("Bundle Contents", comment: ""))) {
+                         Text("Browse Bundle Contents")
+                             .font(.subheadline)
+                     }
+@@ -462,11 +462,11 @@ struct InfoRow: View {
+     
+     var body: some View {
+         HStack {
+-            Text(label)
++            Text(NSLocalizedString(label, comment: ""))
+                 .font(.subheadline)
+                 .foregroundColor(.secondary)
+             Spacer()
+-            Text(value)
++            Text(NSLocalizedString(value, comment: ""))
+                 .font(.subheadline)
+                 .foregroundColor(valueColor)
+                 .multilineTextAlignment(.trailing)
+@@ -478,14 +478,14 @@ struct ProfileInfoRow: View {
+     let label: String
+     let value: String
+     var valueColor: Color = .primary
+-    
++
+     var body: some View {
+         HStack {
+-            Text(label)
++            Text(NSLocalizedString(label, comment: ""))
+                 .font(.subheadline)
+                 .foregroundColor(.secondary)
+             Spacer()
+-            Text(value)
++            Text(NSLocalizedString(value, comment: ""))
+                 .font(.subheadline)
+                 .foregroundColor(valueColor)
+                 .multilineTextAlignment(.trailing)
+@@ -712,7 +712,7 @@ struct ExtensionInfoView: View {
+             // Provisioning Profile
+             if resignedProfileURL != nil || bundleProfileURL != nil {
+                 Section(header: HStack {
+-                    Text(showResignedProfile ? "Provisioning Profile (Resigned)" : "Provisioning Profile (Bundle)")
++                    Text(NSLocalizedString(showResignedProfile ? "Provisioning Profile (Resigned)" : "Provisioning Profile (Bundle)", comment: ""))
+                     Spacer()
+                     SwiftUI.Button {
+                         showResignedProfile.toggle()
+@@ -741,7 +741,7 @@ struct ExtensionInfoView: View {
+                             SwiftUI.Button {
+                                 showResignedProfile.toggle()
+                             } label: {
+-                                Label(showResignedProfile ? "Switch to Bundle Profile" : "Switch to Resigned Profile",
++                                Label(NSLocalizedString(showResignedProfile ? "Switch to Bundle Profile" : "Switch to Resigned Profile", comment: ""),
+                                       systemImage: showResignedProfile ? "circle" : "checkmark.circle.fill")
+                             }
+                             if let url = activeProfileURL {
+@@ -756,10 +756,10 @@ struct ExtensionInfoView: View {
+                     } else {
+                         HStack {
+                             VStack(alignment: .leading, spacing: 2) {
+-                                Text(showResignedProfile ? "No Resigned Profile Cached" : "No Bundle Profile Found")
++                                Text(NSLocalizedString(showResignedProfile ? "No Resigned Profile Cached" : "No Bundle Profile Found", comment: ""))
+                                     .font(.subheadline)
+                                     .foregroundColor(.secondary)
+-                                Text("Tap toggle to view \(showResignedProfile ? "bundle" : "resigned") profile")
++                                Text("Tap toggle to view \(showResignedProfile ? NSLocalizedString("bundle", comment: "") : NSLocalizedString("resigned", comment: "")) profile")
+                                     .font(.caption2)
+                                     .foregroundColor(.secondary)
+                             }
+@@ -776,7 +776,7 @@ struct ExtensionInfoView: View {
+             // Info.plist
+             if resignedInfoPlistURL != nil || bundleInfoPlistURL != nil {
+                 Section(header: HStack {
+-                    Text(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)")
++                    Text(NSLocalizedString(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", comment: ""))
+                     Spacer()
+                     SwiftUI.Button {
+                         showResignedInfoPlist.toggle()
+@@ -788,7 +788,7 @@ struct ExtensionInfoView: View {
+                     .buttonStyle(BorderlessButtonStyle())
+                 }) {
+                     if let plist = infoPlist {
+-                        NavigationLink(destination: InfoPlistContainerView(plist: plist, title: showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", plistURL: activeInfoPlistURL)) {
++                        NavigationLink(destination: InfoPlistContainerView(plist: plist, title: NSLocalizedString(showResignedInfoPlist ? "Info.plist (Resigned)" : "Info.plist (Bundle)", comment: ""), plistURL: activeInfoPlistURL)) {
+                             Text("View Info.plist (\(plist.count) keys)")
+                                 .font(.subheadline)
+                         }
+@@ -797,7 +797,7 @@ struct ExtensionInfoView: View {
+                             SwiftUI.Button {
+                                 showResignedInfoPlist.toggle()
+                             } label: {
+-                                Label(showResignedInfoPlist ? "Switch to Bundle Info.plist" : "Switch to Resigned Info.plist",
++                                Label(NSLocalizedString(showResignedInfoPlist ? "Switch to Bundle Info.plist" : "Switch to Resigned Info.plist", comment: ""),
+                                       systemImage: showResignedInfoPlist ? "circle" : "checkmark.circle.fill")
+                             }
+                             if let url = activeInfoPlistURL {
+@@ -812,10 +812,10 @@ struct ExtensionInfoView: View {
+                     } else {
+                         HStack {
+                             VStack(alignment: .leading, spacing: 2) {
+-                                Text(showResignedInfoPlist ? "No Resigned Info.plist Cached" : "No Bundle Info.plist Found")
++                                Text(NSLocalizedString(showResignedInfoPlist ? "No Resigned Info.plist Cached" : "No Bundle Info.plist Found", comment: ""))
+                                     .font(.subheadline)
+                                     .foregroundColor(.secondary)
+-                                Text("Tap toggle to view \(showResignedInfoPlist ? "bundle" : "resigned") Info.plist")
++                                Text("Tap toggle to view \(showResignedInfoPlist ? NSLocalizedString("bundle", comment: "") : NSLocalizedString("resigned", comment: "")) Info.plist")
+                                     .font(.caption2)
+                                     .foregroundColor(.secondary)
+                             }
+@@ -993,7 +993,7 @@ struct BundleInspectorView: View {
+ 
+             // Resources
+             Section(header: Text("Resources")) {
+-                NavigationLink(destination: BundleResourceBrowserView(rootURL: bundleURL, title: "Bundle Contents")) {
++                NavigationLink(destination: BundleResourceBrowserView(rootURL: bundleURL, title: NSLocalizedString("Bundle Contents", comment: ""))) {
+                     Text("Browse Bundle Contents")
+                         .font(.subheadline)
+                 }
+@@ -1028,7 +1028,7 @@ struct AppInfoToastView: View {
+         VStack {
+             Spacer()
+             if isShowing {
+-                Text(message)
++                Text(NSLocalizedString(message, comment: ""))
+                     .font(.subheadline)
+                     .padding()
+                     .background(Color.black.opacity(0.85))
+diff --git a/SideStore/Views/Components/BundleResourceBrowserView.swift b/SideStore/Views/Components/BundleResourceBrowserView.swift
+index 6abdf46..21dfc25 100644
+--- a/SideStore/Views/Components/BundleResourceBrowserView.swift
++++ b/SideStore/Views/Components/BundleResourceBrowserView.swift
+@@ -541,7 +541,7 @@ struct FullAppBundleView: View {
+ 
+             // Resources — recursive browser
+             Section(header: Text("Resources")) {
+-                NavigationLink(destination: BundleResourceBrowserView(rootURL: bundleURL, title: "Bundle Contents")) {
++                NavigationLink(destination: BundleResourceBrowserView(rootURL: bundleURL, title: NSLocalizedString("Bundle Contents", comment: ""))) {
+                     Text("Browse Bundle Contents")
+                         .font(.subheadline)
+                 }
+@@ -656,7 +656,7 @@ struct ResourceTextViewer: View {
+                 .frame(maxWidth: .infinity, alignment: .leading)
+                 .padding()
+         }
+-        .navigationTitle(title ?? url?.lastPathComponent ?? "Text")
++        .navigationTitle(title.map { NSLocalizedString($0, comment: "") } ?? url?.lastPathComponent ?? NSLocalizedString("Text", comment: ""))
+         #if !os(tvOS)
+         .navigationBarTitleDisplayMode(.inline)
+         .toolbar {
+diff --git a/SideStore/Views/Components/CodeResourcesViewer.swift b/SideStore/Views/Components/CodeResourcesViewer.swift
+index 003b993..6ac4404 100644
+--- a/SideStore/Views/Components/CodeResourcesViewer.swift
++++ b/SideStore/Views/Components/CodeResourcesViewer.swift
+@@ -187,7 +187,7 @@ struct CodeResourcesViewer: View {
+ 
+                 if let plist = rawPlist {
+                     Section(header: Text("Raw Inspection")) {
+-                        NavigationLink(destination: InfoPlistContainerView(plist: plist, title: "CodeResources")) {
++                        NavigationLink(destination: InfoPlistContainerView(plist: plist, title: NSLocalizedString("CodeResources", comment: ""))) {
+                             HStack {
+                                 Image(systemName: "list.bullet.rectangle")
+                                     .foregroundColor(.green)
+@@ -197,7 +197,7 @@ struct CodeResourcesViewer: View {
+                         }
+ 
+                         if !rawXML.isEmpty {
+-                            NavigationLink(destination: ResourceTextViewer(title: "CodeResources XML", explicitContent: rawXML)) {
++                            NavigationLink(destination: ResourceTextViewer(title: NSLocalizedString("CodeResources XML", comment: ""), explicitContent: rawXML)) {
+                                 HStack {
+                                     Image(systemName: "doc.plaintext")
+                                         .foregroundColor(.blue)
+@@ -336,7 +336,7 @@ struct CodeResourcesViewer: View {
+         #if !os(tvOS)
+         UIPasteboard.general.string = textToCopy
+         #endif
+-        self.toastMessage = "Copied \(entry.path.components(separatedBy: "/").last ?? entry.path) to clipboard"
++        self.toastMessage = String(format: NSLocalizedString("Copied %@ to clipboard", comment: ""), entry.path.components(separatedBy: "/").last ?? entry.path)
+         withAnimation {
+             self.isShowingToast = true
+         }
+diff --git a/SideStore/Views/Components/InfoPlistContainerView.swift b/SideStore/Views/Components/InfoPlistContainerView.swift
+index 8991f5c..e22a0d9 100644
+--- a/SideStore/Views/Components/InfoPlistContainerView.swift
++++ b/SideStore/Views/Components/InfoPlistContainerView.swift
+@@ -107,7 +107,7 @@ struct InfoPlistContainerView: View {
+         VStack(spacing: 0) {
+             Picker("Visualization Mode", selection: $selectedMode) {
+                 ForEach(InfoPlistMode.allCases) { mode in
+-                    Text(mode.rawValue).tag(mode)
++                    Text(NSLocalizedString(mode.rawValue, comment: "")).tag(mode)
+                 }
+             }
+             .pickerStyle(.segmented)
+@@ -139,7 +139,7 @@ struct InfoPlistContainerView: View {
+                 }
+             }
+         }
+-        .navigationTitle(title)
++        .navigationTitle(NSLocalizedString(title, comment: ""))
+         #if !os(tvOS)
+         .navigationBarTitleDisplayMode(.inline)
+         .toolbar {
+@@ -688,7 +688,7 @@ struct SemanticValueRow: View {
+     
+     var body: some View {
+         HStack {
+-            Text(label)
++            Text(NSLocalizedString(label, comment: ""))
+                 .font(.subheadline)
+                 .foregroundColor(.secondary)
+             Spacer()
+diff --git a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
+index 7d12568..51b871c 100644
+--- a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
++++ b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
+@@ -904,7 +904,7 @@ public struct InfoPlistCustomizationCoreView: View {
+                 Section(header: Text("Value Type")) {
+                     Picker("Type", selection: $newKeyType) {
+                         ForEach(RawPlistType.allCases) { type in
+-                            Text(type.rawValue).tag(type)
++                            Text(NSLocalizedString(type.rawValue, comment: "")).tag(type)
+                         }
+                     }
+                     .pickerStyle(.segmented)
+diff --git a/SideStore/Views/Components/MachOResourceViewer.swift b/SideStore/Views/Components/MachOResourceViewer.swift
+index 3d72942..806983b 100644
+--- a/SideStore/Views/Components/MachOResourceViewer.swift
++++ b/SideStore/Views/Components/MachOResourceViewer.swift
+@@ -85,7 +85,7 @@ struct MachOResourceViewer: View {
+ 
+                 if let ent = try? parser.entitlements(), !ent.isEmpty {
+                     Section(header: Text("Entitlements")) {
+-                        NavigationLink(destination: ResourceTextViewer(title: "Entitlements", explicitContent: ent)) {
++                        NavigationLink(destination: ResourceTextViewer(title: NSLocalizedString("Entitlements", comment: ""), explicitContent: ent)) {
+                             HStack {
+                                 Image(systemName: "lock.doc.fill")
+                                     .foregroundColor(.green)
+@@ -136,7 +136,7 @@ struct MachOResourceViewer: View {
+                 }
+ 
+                 Section(header: Text("Raw Dump")) {
+-                    NavigationLink(destination: ResourceTextViewer(title: "Mach-O Dump", explicitContent: dumpText)) {
++                    NavigationLink(destination: ResourceTextViewer(title: NSLocalizedString("Mach-O Dump", comment: ""), explicitContent: dumpText)) {
+                         HStack {
+                             Image(systemName: "doc.plaintext.fill")
+                                 .foregroundColor(.blue)
+diff --git a/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift b/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift
+index 81e7818..cc33e48 100644
+--- a/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift
++++ b/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift
+@@ -733,7 +733,7 @@ struct AnisetteDataView: View {
+     ) -> some View {
+         VStack(alignment: .leading, spacing: 6) {
+             HStack {
+-                Text(title)
++                Text(NSLocalizedString(title, comment: ""))
+                     .font(.system(size: 15, weight: .bold))
+                     .foregroundColor(.white)
+                 Spacer()
+@@ -778,7 +778,7 @@ struct AnisetteDataView: View {
+         HStack(alignment: .top) {
+             VStack(alignment: .leading, spacing: 3) {
+                 HStack {
+-                    Text(title)
++                    Text(NSLocalizedString(title, comment: ""))
+                         .font(.system(size: 15, weight: .bold))
+                         .foregroundColor(.white)
+                     Spacer()
+@@ -786,7 +786,7 @@ struct AnisetteDataView: View {
+                         .font(.system(size: 11, design: .monospaced))
+                         .foregroundColor(Color.white.opacity(0.45))
+                 }
+-                Text(subtitle)
++                Text(NSLocalizedString(subtitle, comment: ""))
+                     .font(.system(size: 12))
+                     .foregroundColor(Color.white.opacity(0.55))
+             }
+diff --git a/SideStore/Views/Settings/Advanced/BackupRestore/BackupAndRestoreView.swift b/SideStore/Views/Settings/Advanced/BackupRestore/BackupAndRestoreView.swift
+index 861f17b..ae649e6 100644
+--- a/SideStore/Views/Settings/Advanced/BackupRestore/BackupAndRestoreView.swift
++++ b/SideStore/Views/Settings/Advanced/BackupRestore/BackupAndRestoreView.swift
+@@ -239,7 +239,7 @@ struct BackupAndRestoreView: View {
+                 self.importedAccount = account
+                 
+                 if let pass = account.password, !pass.isEmpty {
+-                    showAlert(title: "Account Imported", message: "Account \(account.email) imported successfully!")
++                    showAlert(title: NSLocalizedString("Account Imported", comment: ""), message: String(format: NSLocalizedString("Account %@ imported successfully!", comment: ""), account.email))
+                 } else {
+                     self.applePasswordInput = ""
+                     self.showingApplePasswordAlert = true
+@@ -253,12 +253,12 @@ struct BackupAndRestoreView: View {
+     private func performAppleSignIn() {
+         guard let account = importedAccount, !applePasswordInput.isEmpty else { return }
+         AuthManager.shared.password = applePasswordInput
+-        showAlert(title: "Account Imported", message: "Account \(account.email) imported successfully!")
++        showAlert(title: NSLocalizedString("Account Imported", comment: ""), message: String(format: NSLocalizedString("Account %@ imported successfully!", comment: ""), account.email))
+     }
+ 
+     private func showAlert(title: String, message: String) {
+-        self.alertTitle = title
+-        self.alertMessage = message
++        self.alertTitle = NSLocalizedString(title, comment: "")
++        self.alertMessage = NSLocalizedString(message, comment: "")
+         self.showingMessageAlert = true
+     }
+ }
+diff --git a/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift b/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
+index a2bfc7d..96e8b68 100644
+--- a/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
++++ b/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
+@@ -92,7 +92,7 @@ struct CacheManagementView: View {
+         .alert(isPresented: $viewModel.showErrorAlert) {
+             Alert(
+                 title: Text("Error"),
+-                message: Text(viewModel.errorMessage ?? "An unknown error occurred."),
++                message: Text(viewModel.errorMessage ?? NSLocalizedString("An unknown error occurred.", comment: "")),
+                 dismissButton: .default(Text("OK"))
+             )
+         }
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift
+index b671c5d..d181ce7 100644
+--- a/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift
+@@ -185,7 +185,7 @@ private struct AdaptiveMenu<Content: View>: View {
+         Menu {
+             content()
+         } label: {
+-            Label(title, systemImage: systemImage)
++            Label(NSLocalizedString(title, comment: ""), systemImage: systemImage)
+         }
+         #else
+         content()
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
+index ee759eb..d4112b4 100644
+--- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
+@@ -128,9 +128,9 @@ private struct CertGroupHeaderView: View {
+                         else { viewModel.currentSort = option; viewModel.isAscending = (option == .name) }
+                     } label: {
+                         if viewModel.currentSort == option {
+-                            Label("\(option.rawValue) \(viewModel.isAscending ? "↑" : "↓")", systemImage: "checkmark")
++                            Label("\(NSLocalizedString(option.rawValue, comment: "")) \(viewModel.isAscending ? "↑" : "↓")", systemImage: "checkmark")
+                         } else {
+-                            Text(option.rawValue)
++                            Text(NSLocalizedString(option.rawValue, comment: ""))
+                         }
+                     }
+                 }
+@@ -140,7 +140,7 @@ private struct CertGroupHeaderView: View {
+             Menu {
+                 Picker("Group By", selection: $viewModel.currentGroup) {
+                     ForEach(GroupOption.allCases) { option in
+-                        Text(option.rawValue).tag(option)
++                        Text(NSLocalizedString(option.rawValue, comment: "")).tag(option)
+                     }
+                 }
+             } label: {
+@@ -154,7 +154,7 @@ private struct CertGroupHeaderView: View {
+             }
+             .confirmationDialog("Sort Certificates", isPresented: $showSortDialog) {
+                 ForEach(SortOption.allCases) { option in
+-                    SwiftUI.Button("\(option.rawValue) \(viewModel.currentSort == option && viewModel.isAscending ? "↑" : "↓")") {
++                    SwiftUI.Button("\(NSLocalizedString(option.rawValue, comment: "")) \(viewModel.currentSort == option && viewModel.isAscending ? "↑" : "↓")") {
+                         if viewModel.currentSort == option { viewModel.isAscending.toggle() }
+                         else { viewModel.currentSort = option; viewModel.isAscending = (option == .name) }
+                     }
+@@ -167,7 +167,7 @@ private struct CertGroupHeaderView: View {
+             }
+             .confirmationDialog("Group Certificates", isPresented: $showGroupDialog) {
+                 ForEach(GroupOption.allCases) { option in
+-                    SwiftUI.Button(option.rawValue) {
++                    SwiftUI.Button(NSLocalizedString(option.rawValue, comment: "")) {
+                         viewModel.currentGroup = option
+                     }
+                 }
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
+index 99e5a8d..a579502 100644
+--- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
+@@ -119,7 +119,7 @@ struct CertificatesView: View {
+         .alert("Error", isPresented: $viewModel.showErrorAlert) {
+             SwiftUI.Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+         } message: {
+-            Text(viewModel.errorMessage ?? "An unknown error occurred.")
++            Text(viewModel.errorMessage ?? NSLocalizedString("An unknown error occurred.", comment: ""))
+         }
+         .sheet(isPresented: $showCreateSheet) {
+             CreateCertificateSheetView(
+@@ -232,7 +232,7 @@ struct CertificatesView: View {
+                         do {
+                             viewModel.importPrivateKey(data: try Data(contentsOf: url), for: cert)
+                         } catch {
+-                            viewModel.errorMessage = "Failed to read private key: " + error.localizedDescription
++                            viewModel.errorMessage = String(format: NSLocalizedString("Failed to read private key: %@", comment: ""), error.localizedDescription)
+                         }
+                     }
+                 }
+@@ -328,7 +328,7 @@ struct CertificatesView: View {
+         guard let topVC = presentingViewController ?? UIApplication.shared.topViewController() else { return }
+         TVWebFileTransferManager.shared.startImport(
+             acceptedExtensions: ["der", "key", "pem", "p12"],
+-            title: "Import Private Key (.der/.pem)",
++            title: NSLocalizedString("Import Private Key (.der/.pem)", comment: ""),
+             presentingVC: topVC
+         ) { fileURL in
+             guard let fileURL = fileURL else { return }
+@@ -336,7 +336,7 @@ struct CertificatesView: View {
+                 let data = try Data(contentsOf: fileURL)
+                 viewModel.importPrivateKey(data: data, for: cert)
+             } catch {
+-                viewModel.errorMessage = "Failed to read private key: " + error.localizedDescription
++                viewModel.errorMessage = String(format: NSLocalizedString("Failed to read private key: %@", comment: ""), error.localizedDescription)
+             }
+             certificateToAddKeyFor = nil
+         }
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
+index 412e4b6..cb305b4 100644
+--- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
+@@ -21,9 +21,9 @@ enum PrivateKeyImportError: LocalizedError {
+     
+     var errorDescription: String? {
+         switch self {
+-        case .isCertificate:    return "The selected file is a certificate, not a private key."
+-        case .invalidKey:       return "The input does not contain a valid private key."
+-        case .conversionFailed: return "Failed to convert binary private key to PEM format."
++        case .isCertificate:    return NSLocalizedString("The selected file is a certificate, not a private key.", comment: "")
++        case .invalidKey:       return NSLocalizedString("The input does not contain a valid private key.", comment: "")
++        case .conversionFailed: return NSLocalizedString("Failed to convert binary private key to PEM format.", comment: "")
+         }
+     }
+ }
+@@ -334,7 +334,7 @@ class CertificatesViewModel: ObservableObject {
+             currentImportIndex += 1
+             processNextImport()
+         } catch ALTCertificateError.decryptionFailed {
+-            self.errorMessage = "Incorrect password for " + pending.filename
++            self.errorMessage = String(format: NSLocalizedString("Incorrect password for %@", comment: ""), pending.filename)
+         } catch {
+             self.showPasswordPromptForImport = false
+             failedImportsList.append("\(pending.filename): \(error.localizedDescription)")
+@@ -367,7 +367,7 @@ class CertificatesViewModel: ObservableObject {
+                 
+                 let newCert = try await DeveloperPortalProxy.shared.createCertificate(machineName: machineName, type: type)
+                 self.saveLocalCertificate(newCert)
+-                self.alertMessage = "\(type.displayName) created successfully."
++                self.alertMessage = String(format: NSLocalizedString("%@ created successfully.", comment: ""), type.displayName)
+                 self.showAlert    = true
+                 self.loadCertificates(presentingViewController: presentingViewController)
+             } catch {
+@@ -378,7 +378,7 @@ class CertificatesViewModel: ObservableObject {
+     
+     func revokeCertificate(_ certificate: ALTX509Certificate, keepLocal: Bool = false, presentingViewController: UIViewController? = nil) {
+         guard self.remoteSerials.contains(certificate.serialNumber) else {
+-            self.errorMessage = "This certificate is already revoked on Apple's servers."
++            self.errorMessage = NSLocalizedString("This certificate is already revoked on Apple's servers.", comment: "")
+             return
+         }
+         
+@@ -399,14 +399,14 @@ class CertificatesViewModel: ObservableObject {
+                             CertificateManager.shared.clearActiveCertificate()
+                             self.activeSerialNumber = nil
+                         }
+-                        self.alertMessage = "Certificate revoked successfully."
++                        self.alertMessage = NSLocalizedString("Certificate revoked successfully.", comment: "")
+                     } else {
+-                        self.alertMessage = "Certificate revoked on Apple's servers. Local copy preserved."
++                        self.alertMessage = NSLocalizedString("Certificate revoked on Apple's servers. Local copy preserved.", comment: "")
+                     }
+                     self.showAlert    = true
+                     self.loadCertificates(presentingViewController: presentingViewController)
+                 } else {
+-                    self.errorMessage = "Failed to revoke certificate."
++                    self.errorMessage = NSLocalizedString("Failed to revoke certificate.", comment: "")
+                 }
+             } catch {
+                 if !(error is CancellationError) { self.errorMessage = error.localizedDescription }
+@@ -421,29 +421,29 @@ class CertificatesViewModel: ObservableObject {
+             CertificateManager.shared.clearActiveCertificate()
+             self.activeSerialNumber = nil
+         }
+-        self.alertMessage = "Certificate deleted locally."
++        self.alertMessage = NSLocalizedString("Certificate deleted locally.", comment: "")
+         self.showAlert    = true
+     }
+     
+     func makeCertificateActive(_ certificate: ALTX509Certificate) {
+         guard let signable = self.getSignableCertificate(for: certificate.serialNumber) else {
+-            self.errorMessage = "Cannot activate certificate: private key missing."
++            self.errorMessage = NSLocalizedString("Cannot activate certificate: private key missing.", comment: "")
+             return
+         }
+         do {
+             try CertificateManager.shared.setActiveCertificate(signable)
+             self.fetchActiveSerialNumber()
+-            self.alertMessage = "Active signing certificate replaced successfully."
++            self.alertMessage = NSLocalizedString("Active signing certificate replaced successfully.", comment: "")
+             self.showAlert    = true
+         } catch {
+-            self.errorMessage = "Failed to activate certificate: \(error.localizedDescription)"
++            self.errorMessage = String(format: NSLocalizedString("Failed to activate certificate: %@", comment: ""), error.localizedDescription)
+         }
+     }
+ 
+     func deactivateActiveCertificate() {
+         CertificateManager.shared.clearActiveCertificate()
+         self.activeSerialNumber = nil
+-        self.alertMessage = "Local certificate deactivated."
++        self.alertMessage = NSLocalizedString("Local certificate deactivated.", comment: "")
+         self.showAlert    = true
+     }
+     
+@@ -647,7 +647,7 @@ class CertificatesViewModel: ObservableObject {
+             let signable = ALTCertificate(x509: cert, privateKey: key)
+             saveLocalCertificate(signable)
+             self.loadCertificates(presentingViewController: nil)
+-            self.alertMessage = "Successfully added private key to certificate \(cert.name)."
++            self.alertMessage = String(format: NSLocalizedString("Successfully added private key to certificate %@.", comment: ""), cert.name)
+             self.showAlert    = true
+         } catch {
+             self.errorMessage = error.localizedDescription
+@@ -657,7 +657,7 @@ class CertificatesViewModel: ObservableObject {
+     func clearPrivateKey(for cert: ALTX509Certificate) {
+         CertificateManager.shared.saveX509Certificate(cert)
+         self.loadCertificates(presentingViewController: nil)
+-        self.alertMessage = "Successfully removed private key from certificate \(cert.name)."
++        self.alertMessage = String(format: NSLocalizedString("Successfully removed private key from certificate %@.", comment: ""), cert.name)
+         self.showAlert    = true
+     }
+     
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
+index 5e1e86a..43244e7 100644
+--- a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
+@@ -57,7 +57,7 @@ struct PrivateKeyTextInputView: View {
+                         if let topVC = UIApplication.shared.topViewController() {
+                             TVWebFileTransferManager.shared.startImport(
+                                 acceptedExtensions: ["pem", "key", "txt"],
+-                                title: "Import PEM Private Key File",
++                                title: NSLocalizedString("Import PEM Private Key File", comment: ""),
+                                 presentingVC: topVC
+                             ) { fileURL in
+                                 guard let fileURL = fileURL else { return }
+diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+index 9bd19b2..32c1290 100644
+--- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
++++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+@@ -200,7 +200,7 @@ struct ConnectionConfigView: View {
+             .alert("Invalid Configuration", isPresented: $showValidationErrorAlert) {
+                 SwiftUI.Button("OK", role: .cancel) {}
+             } message: {
+-                Text(validationError ?? "Please check your configuration settings.")
++                Text(validationError ?? NSLocalizedString("Please check your configuration settings.", comment: ""))
+             }
+             
+             if showConfirmDialog {
+@@ -272,23 +272,23 @@ struct ConnectionConfigView: View {
+             let overridePeer = draftOverrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines)
+             if !overridePeer.isEmpty && isIPv6Address(overridePeer) {
+                 guard acceptIPv6 else {
+-                    return "IPv6 addresses are not supported for Device IP unless 'Accept IPv6 Config' is enabled in Developer Options."
++                    return NSLocalizedString("IPv6 addresses are not supported for Device IP unless 'Accept IPv6 Config' is enabled in Developer Options.", comment: "")
+                 }
+                 guard isValidIPv6Address(overridePeer) else {
+-                    return "Invalid IPv6 address for Device IP."
++                    return NSLocalizedString("Invalid IPv6 address for Device IP.", comment: "")
+                 }
+             }
+         } else {
+             let remoteIp = draftRemoteServerIp.trimmingCharacters(in: .whitespacesAndNewlines)
+             guard !remoteIp.isEmpty else {
+-                return "Device IP is mandatory for Remote Endpoint mode."
++                return NSLocalizedString("Device IP is mandatory for Remote Endpoint mode.", comment: "")
+             }
+             if isIPv6Address(remoteIp) {
+                 guard acceptIPv6 else {
+-                    return "IPv6 addresses are not supported for Device IP unless 'Accept IPv6 Config' is enabled in Developer Options."
++                    return NSLocalizedString("IPv6 addresses are not supported for Device IP unless 'Accept IPv6 Config' is enabled in Developer Options.", comment: "")
+                 }
+                 guard isValidIPv6Address(remoteIp) else {
+-                    return "Invalid IPv6 address for Device IP."
++                    return NSLocalizedString("Invalid IPv6 address for Device IP.", comment: "")
+                 }
+             }
+         }
+@@ -296,25 +296,25 @@ struct ConnectionConfigView: View {
+             let portStr = draftRemotePairingPortOverride.trimmingCharacters(in: .whitespacesAndNewlines)
+             if !portStr.isEmpty {
+                 guard let port = UInt16(portStr), port > 0 else {
+-                    return "RemotePair Port must be a valid number between 1 and 65535 or left empty for auto-discovery."
++                    return NSLocalizedString("RemotePair Port must be a valid number between 1 and 65535 or left empty for auto-discovery.", comment: "")
+                 }
+             }
+         }
+         if UserDefaults.standard.enableEMPforWireguard || UserDefaults.standard.alwaysShowWireGuardConfig {
+             let host = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)
+             guard !host.isEmpty else {
+-                return "Bind Host / IP cannot be empty."
++                return NSLocalizedString("Bind Host / IP cannot be empty.", comment: "")
+             }
+             if isIPv6Address(host) {
+                 guard acceptIPv6 else {
+-                    return "IPv6 addresses are not supported for Bind Host / IP unless 'Accept IPv6 Config' is enabled in Developer Options."
++                    return NSLocalizedString("IPv6 addresses are not supported for Bind Host / IP unless 'Accept IPv6 Config' is enabled in Developer Options.", comment: "")
+                 }
+                 guard isValidIPv6Address(host) else {
+-                    return "Invalid IPv6 address for Bind Host / IP."
++                    return NSLocalizedString("Invalid IPv6 address for Bind Host / IP.", comment: "")
+                 }
+             }
+             guard let port = UInt16(draftWireGuardServerPort), port > 0 else {
+-                return "Bind Port must be a valid number between 1 and 65535."
++                return NSLocalizedString("Bind Port must be a valid number between 1 and 65535.", comment: "")
+             }
+         }
+         return nil
+diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
+index 954e03f..4dbdd64 100644
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
+@@ -175,7 +175,7 @@ struct DeveloperServicesView: View {
+         .alert(isPresented: $viewModel.showErrorAlert) {
+             Alert(
+                 title: Text("Developer Portal Error"),
+-                message: Text(viewModel.errorMessage ?? "An unknown error occurred."),
++                message: Text(viewModel.errorMessage ?? NSLocalizedString("An unknown error occurred.", comment: "")),
+                 dismissButton: .default(Text("OK"))
+             )
+         }
+diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
+index 5d784ed..aabba10 100644
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
+@@ -203,7 +203,7 @@ class DeveloperServicesViewModel: ObservableObject {
+ 
+     func updateProfile(_ profile: ALTListedProvisioningProfile, name: String, appIDId: String, certificateIDs: [String], deviceIDs: [String], type: ALTProfileType? = nil, presentingViewController: UIViewController? = nil) async -> Bool {
+         guard let profileID = profile.identifier else {
+-            self.errorMessage = "Profile identifier missing"
++            self.errorMessage = NSLocalizedString("Profile identifier missing", comment: "")
+             return false
+         }
+         self.isActionLoading = true
+@@ -239,7 +239,7 @@ class DeveloperServicesViewModel: ObservableObject {
+ 
+     func downloadProfile(profile: ALTListedProvisioningProfile) async -> ALTProvisioningProfile? {
+         guard let profileID = profile.identifier else {
+-            self.errorMessage = "Profile identifier missing"
++            self.errorMessage = NSLocalizedString("Profile identifier missing", comment: "")
+             return nil
+         }
+         self.isActionLoading = true
+@@ -256,7 +256,7 @@ class DeveloperServicesViewModel: ObservableObject {
+ 
+     func deleteProfile(_ profile: ALTListedProvisioningProfile, presentingViewController: UIViewController? = nil) async -> Bool {
+         guard let profileID = profile.identifier else {
+-            self.errorMessage = "Profile identifier is missing"
++            self.errorMessage = NSLocalizedString("Profile identifier is missing", comment: "")
+             return false
+         }
+         self.isActionLoading = true
+diff --git a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
+index c35bbae..af1a7f5 100644
+--- a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
++++ b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
+@@ -268,7 +268,7 @@ struct ServiceTypesView: View {
+                             SwiftUI.Button {
+                                 viewModel.serviceTypeGroupOption = opt
+                             } label: {
+-                                Label(opt.rawValue, systemImage: viewModel.serviceTypeGroupOption == opt ? "checkmark" : "")
++                                Label(NSLocalizedString(opt.rawValue, comment: ""), systemImage: viewModel.serviceTypeGroupOption == opt ? "checkmark" : "")
+                             }
+                         }
+                     } label: {
+@@ -280,7 +280,7 @@ struct ServiceTypesView: View {
+                             SwiftUI.Button {
+                                 viewModel.serviceTypeSortOption = opt
+                             } label: {
+-                                Label(opt.rawValue, systemImage: viewModel.serviceTypeSortOption == opt ? "checkmark" : "")
++                                Label(NSLocalizedString(opt.rawValue, comment: ""), systemImage: viewModel.serviceTypeSortOption == opt ? "checkmark" : "")
+                             }
+                         }
+                     } label: {
+@@ -297,7 +297,7 @@ struct ServiceTypesView: View {
+                 }
+                 .confirmationDialog("Group By", isPresented: $showGroupDialog) {
+                     ForEach(ServiceTypeGroupOption.allCases, id: \.self) { opt in
+-                        SwiftUI.Button(opt.rawValue) {
++                        SwiftUI.Button(NSLocalizedString(opt.rawValue, comment: "")) {
+                             viewModel.serviceTypeGroupOption = opt
+                         }
+                     }
+@@ -310,7 +310,7 @@ struct ServiceTypesView: View {
+                 }
+                 .confirmationDialog("Sort By", isPresented: $showSortDialog) {
+                     ForEach(ServiceTypeSortOption.allCases, id: \.self) { opt in
+-                        SwiftUI.Button(opt.rawValue) {
++                        SwiftUI.Button(NSLocalizedString(opt.rawValue, comment: "")) {
+                             viewModel.serviceTypeSortOption = opt
+                         }
+                     }
+@@ -514,7 +514,7 @@ struct ServiceInstancesView: View {
+                             SwiftUI.Button {
+                                 viewModel.instanceGroupOption = opt
+                             } label: {
+-                                Label(opt.rawValue, systemImage: viewModel.instanceGroupOption == opt ? "checkmark" : "")
++                                Label(NSLocalizedString(opt.rawValue, comment: ""), systemImage: viewModel.instanceGroupOption == opt ? "checkmark" : "")
+                             }
+                         }
+                     } label: {
+@@ -526,7 +526,7 @@ struct ServiceInstancesView: View {
+                             SwiftUI.Button {
+                                 viewModel.instanceSortOption = opt
+                             } label: {
+-                                Label(opt.rawValue, systemImage: viewModel.instanceSortOption == opt ? "checkmark" : "")
++                                Label(NSLocalizedString(opt.rawValue, comment: ""), systemImage: viewModel.instanceSortOption == opt ? "checkmark" : "")
+                             }
+                         }
+                     } label: {
+@@ -543,7 +543,7 @@ struct ServiceInstancesView: View {
+                 }
+                 .confirmationDialog("Group By", isPresented: $showGroupDialog) {
+                     ForEach(ServiceInstanceGroupOption.allCases, id: \.self) { opt in
+-                        SwiftUI.Button(opt.rawValue) {
++                        SwiftUI.Button(NSLocalizedString(opt.rawValue, comment: "")) {
+                             viewModel.instanceGroupOption = opt
+                         }
+                     }
+@@ -556,7 +556,7 @@ struct ServiceInstancesView: View {
+                 }
+                 .confirmationDialog("Sort By", isPresented: $showSortDialog) {
+                     ForEach(ServiceInstanceSortOption.allCases, id: \.self) { opt in
+-                        SwiftUI.Button(opt.rawValue) {
++                        SwiftUI.Button(NSLocalizedString(opt.rawValue, comment: "")) {
+                             viewModel.instanceSortOption = opt
+                         }
+                     }
+diff --git a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
+index c6b0155..8aafc7c 100644
+--- a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
+@@ -523,11 +523,11 @@ final class BonjourDiscoveryViewModel: ObservableObject {
+     static func portCategory(for port: UInt16) -> String {
+         switch port {
+         case 0...1023:
+-            return "Well-Known Port"
++            return NSLocalizedString("Well-Known Port", comment: "")
+         case 1024...49151:
+-            return "Registered Port"
++            return NSLocalizedString("Registered Port", comment: "")
+         default:
+-            return "Dynamic / Ephemeral Port"
++            return NSLocalizedString("Dynamic / Ephemeral Port", comment: "")
+         }
+     }
+     
+@@ -625,10 +625,10 @@ final class BonjourDiscoveryViewModel: ObservableObject {
+     
+     static func nameForInterfaceType(_ type: NWInterface.InterfaceType) -> String {
+         switch type {
+-        case .wifi:             return "Wi-Fi"
+-        case .loopback:         return "Loopback"
+-        case .wiredEthernet:    return "Ethernet"
+-        case .cellular:         return "Cellular"
++        case .wifi:             return NSLocalizedString("Wi-Fi", comment: "")
++        case .loopback:         return NSLocalizedString("Loopback", comment: "")
++        case .wiredEthernet:    return NSLocalizedString("Ethernet", comment: "")
++        case .cellular:         return NSLocalizedString("Cellular", comment: "")
+         default:                return "\(type)"
+         }
+     }
+diff --git a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
+index 2a6c751..6caa78c 100644
+--- a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
+@@ -54,9 +54,9 @@ struct WirelessPairTarget: Identifiable, Hashable {
+     }
+     
+     var typeBadge: String {
+-        if service.type.contains("manual-pairing") { return "Apple TV / Manual" }
+-        if service.type.contains("pairable-host") { return "Pairable Host" }
+-        if service.type.contains("remotepairing") { return "Remote Device" }
++        if service.type.contains("manual-pairing") { return NSLocalizedString("Apple TV / Manual", comment: "") }
++        if service.type.contains("pairable-host") { return NSLocalizedString("Pairable Host", comment: "") }
++        if service.type.contains("remotepairing") { return NSLocalizedString("Remote Device", comment: "") }
+         return BonjourDiscoveryManager.friendlyName(for: service.type) ?? service.type
+     }
+     
+@@ -70,8 +70,8 @@ struct WirelessPairTarget: Identifiable, Hashable {
+ @MainActor
+ final class WirelessPairViewModel: ObservableObject {
+     // Server Advertising State
+-    @Published var statusText = "Ready to pair"
+-    @Published var subStatusText = "Tap Start to advertise this device on the local network."
++    @Published var statusText = NSLocalizedString("Ready to pair", comment: "")
++    @Published var subStatusText = NSLocalizedString("Tap Start to advertise this device on the local network.", comment: "")
+     @Published var pinCode: String? = nil
+     @Published var isAdvertising = false
+     @Published var pairedDevice: MinimuxerPairedDevice? = nil
+@@ -138,8 +138,8 @@ final class WirelessPairViewModel: ObservableObject {
+                 guard let self = self else { return }
+                 self.serviceID = serviceID
+                 self.port = port
+-                self.statusText = "Advertising server..."
+-                self.subStatusText = "Ensure both devices are on the same Wi-Fi."
++                self.statusText = NSLocalizedString("Advertising server...", comment: "")
++                self.subStatusText = NSLocalizedString("Ensure both devices are on the same Wi-Fi.", comment: "")
+             }
+         }
+         
+@@ -148,8 +148,8 @@ final class WirelessPairViewModel: ObservableObject {
+             Task { @MainActor in
+                 guard let self = self else { return }
+                 self.pinCode = pin
+-                self.statusText = "Device Connected"
+-                self.subStatusText = "Enter the pairing code shown below on your other device settings screen."
++                self.statusText = NSLocalizedString("Device Connected", comment: "")
++                self.subStatusText = NSLocalizedString("Enter the pairing code shown below on your other device settings screen.", comment: "")
+             }
+         }
+         
+@@ -160,8 +160,8 @@ final class WirelessPairViewModel: ObservableObject {
+                 self.pinPromptCallback = submitPin
+                 self.enteredPin = ""
+                 self.isPinPromptPresented = true
+-                self.statusText = "Enter Pairing PIN"
+-                self.subStatusText = "Enter the 6-digit code shown on your Apple TV / device screen."
++                self.statusText = NSLocalizedString("Enter Pairing PIN", comment: "")
++                self.subStatusText = NSLocalizedString("Enter the 6-digit code shown on your Apple TV / device screen.", comment: "")
+             }
+         }
+     }
+@@ -492,8 +492,8 @@ final class WirelessPairViewModel: ObservableObject {
+         errorMessage = nil
+         serviceID = nil
+         port = nil
+-        statusText = "Waiting for connection..."
+-        subStatusText = "Open Remote Pairing on your Apple TV / Vision Pro / host device to discover this server."
++        statusText = NSLocalizedString("Waiting for connection...", comment: "")
++        subStatusText = NSLocalizedString("Open Remote Pairing on your Apple TV / Vision Pro / host device to discover this server.", comment: "")
+         
+         wirelessPairing.start(
+             outPath: docsPath,
+@@ -514,15 +514,15 @@ final class WirelessPairViewModel: ObservableObject {
+                 case .success(let device):
+                     debugLog("[WirelessPairViewModel] startPairing() SUCCESS with device: name='\(device.name)', model='\(device.model)'")
+                     self.pairedDevice = device
+-                    self.statusText = "Success!"
+-                    self.subStatusText = "Successfully paired with \(device.name) (\(device.model))!\nPairing file saved to documents."
++                    self.statusText = NSLocalizedString("Success!", comment: "")
++                    self.subStatusText = String(format: NSLocalizedString("Successfully paired with %@ (%@)!\nPairing file saved to documents.", comment: ""), device.name, device.model)
+                     self.shareSheetURL = URL(fileURLWithPath: device.pairingFilePath)
+                     self.isShareSheetPresented = true
+                 case .failure(let error):
+                     debugLog("[WirelessPairViewModel] startPairing() FAILURE: error='\(error.localizedDescription)'")
+                     self.errorMessage = error.localizedDescription
+-                    self.statusText = "Pairing Failed"
+-                    self.subStatusText = "An error occurred during pairing."
++                    self.statusText = NSLocalizedString("Pairing Failed", comment: "")
++                    self.subStatusText = NSLocalizedString("An error occurred during pairing.", comment: "")
+                 }
+             }
+         }
+@@ -533,8 +533,8 @@ final class WirelessPairViewModel: ObservableObject {
+         wirelessPairing.stop()
+         
+         isAdvertising = false
+-        statusText = "Ready to pair"
+-        subStatusText = "Tap Start to advertise this device on the local network."
++        statusText = NSLocalizedString("Ready to pair", comment: "")
++        subStatusText = NSLocalizedString("Tap Start to advertise this device on the local network.", comment: "")
+         pinCode = nil
+         errorMessage = nil
+         serviceID = nil
+@@ -554,8 +554,8 @@ final class WirelessPairViewModel: ObservableObject {
+         errorMessage = nil
+         serviceID = nil
+         port = nil
+-        statusText = "Connecting to device..."
+-        subStatusText = "Initiating pairing handshake on \(targetIp):\(targetPort)..."
++        statusText = NSLocalizedString("Connecting to device...", comment: "")
++        subStatusText = String(format: NSLocalizedString("Initiating pairing handshake on %@:%@...", comment: ""), targetIp, String(targetPort))
+         
+         wirelessPairing.trigger(
+             targetIp: targetIp,
+@@ -577,15 +577,15 @@ final class WirelessPairViewModel: ObservableObject {
+                 case .success(let device):
+                     debugLog("[WirelessPairViewModel] triggerPairing() SUCCESS with device: name='\(device.name)', model='\(device.model)'")
+                     self.pairedDevice = device
+-                    self.statusText = "Success!"
+-                    self.subStatusText = "Successfully paired with \(device.name) (\(device.model))!\nPairing file saved to documents."
++                    self.statusText = NSLocalizedString("Success!", comment: "")
++                    self.subStatusText = String(format: NSLocalizedString("Successfully paired with %@ (%@)!\nPairing file saved to documents.", comment: ""), device.name, device.model)
+                     self.shareSheetURL = URL(fileURLWithPath: device.pairingFilePath)
+                     self.isShareSheetPresented = true
+                 case .failure(let error):
+                     debugLog("[WirelessPairViewModel] triggerPairing() FAILURE: error='\(error.localizedDescription)'")
+                     self.errorMessage = error.localizedDescription
+-                    self.statusText = "Pairing Failed"
+-                    self.subStatusText = "An error occurred during pairing: \(error.localizedDescription)"
++                    self.statusText = NSLocalizedString("Pairing Failed", comment: "")
++                    self.subStatusText = String(format: NSLocalizedString("An error occurred during pairing: %@", comment: ""), error.localizedDescription)
+                 }
+                 completion?(result)
+             }
+diff --git a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
+index 2490950..6c4798a 100644
+--- a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
++++ b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
+@@ -317,7 +317,7 @@ struct ProfileManagementView: View {
+         .alert("Error", isPresented: $viewModel.showErrorAlert) {
+             SwiftUI.Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+         } message: {
+-            Text(viewModel.errorMessage ?? "An unknown error occurred.")
++            Text(viewModel.errorMessage ?? NSLocalizedString("An unknown error occurred.", comment: ""))
+         }
+         .confirmationDialog("Add Provisioning Profile", isPresented: $showAddOptions, titleVisibility: .visible) {
+             SwiftUI.Button("Import from Files") {
+@@ -384,7 +384,7 @@ struct ProfileManagementView: View {
+         guard let topVC = presentingViewController ?? UIApplication.shared.topViewController() else { return }
+         TVWebFileTransferManager.shared.startImport(
+             acceptedExtensions: ["mobileprovision"],
+-            title: "Import Provisioning Profile",
++            title: NSLocalizedString("Import Provisioning Profile", comment: ""),
+             presentingVC: topVC
+         ) { fileURL in
+             guard let fileURL = fileURL else { return }
+@@ -402,7 +402,7 @@ struct ProfileManagementView: View {
+         guard let topVC = presentingViewController ?? UIApplication.shared.topViewController() else { return }
+         TVWebFileTransferManager.shared.startExport(
+             fileURL: fileURL,
+-            title: "Export Provisioning Profile",
++            title: NSLocalizedString("Export Provisioning Profile", comment: ""),
+             presentingVC: topVC,
+             completion: nil
+         )
+diff --git a/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift b/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift
+index ec15d3b..6859c65 100644
+--- a/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift
++++ b/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift
+@@ -508,7 +508,7 @@ struct SideSignConfigurationView: View {
+     ) -> some View {
+         VStack(alignment: .leading, spacing: 6) {
+             HStack {
+-                Text(title)
++                Text(NSLocalizedString(title, comment: ""))
+                     .font(.system(size: 15, weight: .bold))
+                     .foregroundColor(.white)
+                 Spacer()
+diff --git a/SideStore/Views/Settings/Auth/AccountVerificationRow.swift b/SideStore/Views/Settings/Auth/AccountVerificationRow.swift
+index 03f61af..ab3d525 100644
+--- a/SideStore/Views/Settings/Auth/AccountVerificationRow.swift
++++ b/SideStore/Views/Settings/Auth/AccountVerificationRow.swift
+@@ -212,7 +212,7 @@ extension AccountVerificationRow {
+             : String(format: NSLocalizedString("%d Pending Actions", comment: ""), count)
+         
+         let bulletList = pendingItems.map { "• \($0)" }.joined(separator: "\n")
+-        let message = NSLocalizedString("The following action(s) from sign-in are required to complete account setup:\n\n\(bulletList)", comment: "")
++        let message = String(format: NSLocalizedString("The following action(s) from sign-in are required to complete account setup:\n\n%@", comment: ""), bulletList)
+         
+         let confirmed = await withCheckedContinuation { continuation in
+             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+diff --git a/SideStore/Views/Settings/Auth/ImportAccountAlertController.swift b/SideStore/Views/Settings/Auth/ImportAccountAlertController.swift
+index 38c5669..a7fcf53 100644
+--- a/SideStore/Views/Settings/Auth/ImportAccountAlertController.swift
++++ b/SideStore/Views/Settings/Auth/ImportAccountAlertController.swift
+@@ -75,8 +75,8 @@ class ImportAccountAlertController: UIAlertController {
+                     let account = try await ImportExport.importAccount(data, filePassword: password)
+                     UserDefaults.standard.acctFileChecksum = checksum
+                     let toastView = ToastView(
+-                        text: NSLocalizedString("Successfully imported '\(account.email)'!", comment: ""),
+-                        detailText: "SideStore should be fully operational!"
++                        text: String(format: NSLocalizedString("Successfully imported '%@'!", comment: ""), account.email),
++                        detailText: NSLocalizedString("SideStore should be fully operational!", comment: "")
+                     )
+                     toastView.show(in: presentingVC)
+                 } catch {
+diff --git a/SideStore/Views/Settings/Auth/RevokeCertificatesAlertViewController.swift b/SideStore/Views/Settings/Auth/RevokeCertificatesAlertViewController.swift
+index a7a7ca8..597a2e1 100644
+--- a/SideStore/Views/Settings/Auth/RevokeCertificatesAlertViewController.swift
++++ b/SideStore/Views/Settings/Auth/RevokeCertificatesAlertViewController.swift
+@@ -85,14 +85,14 @@ class RevokeCertificatesAlertViewController: UIViewController {
+             titleLabel.numberOfLines = 1
+ 
+             let serialLabel = UILabel()
+-            serialLabel.text = "Serial: \(cert.serialNumber)"
++            serialLabel.text = String(format: NSLocalizedString("Serial: %@", comment: ""), cert.serialNumber)
+             serialLabel.font = .systemFont(ofSize: 11, weight: .regular)
+             serialLabel.textColor = .secondaryLabel
+             serialLabel.numberOfLines = 1
+ 
+             let expLabel = UILabel()
+-            let expDate = cert.expiryDate != Date.distantPast ? ISO8601DateFormatter().string(from: cert.expiryDate) : "Unknown"
+-            expLabel.text = "Expires: \(expDate.prefix(10))"
++            let expDate = cert.expiryDate != Date.distantPast ? ISO8601DateFormatter().string(from: cert.expiryDate) : NSLocalizedString("Unknown", comment: "")
++            expLabel.text = String(format: NSLocalizedString("Expires: %@", comment: ""), String(expDate.prefix(10)))
+             expLabel.font = .systemFont(ofSize: 11, weight: .regular)
+             expLabel.textColor = .secondaryLabel
+             expLabel.numberOfLines = 1
+diff --git a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
+index 5793b60..20ed4c8 100644
+--- a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
++++ b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
+@@ -714,7 +714,7 @@ struct DeveloperOptionsView: View {
+                 do {
+                     try await ImportExport.importAccountJSON(from: url)
+                     let email = AuthManager.shared.currentAppleID ?? ""
+-                    let toastView = ToastView(text: NSLocalizedString("Successfully imported '\(email)'!", comment: ""), detailText: "SideStore should be fully operational!")
++                    let toastView = ToastView(text: String(format: NSLocalizedString("Successfully imported '%@'!", comment: ""), email), detailText: "SideStore should be fully operational!")
+                     toastView.show(in: top)
+                 } catch {
+                     let toastView = ToastView(text: NSLocalizedString("Failed to import account JSON!", comment: ""), detailText: error.localizedDescription)
+@@ -735,7 +735,7 @@ struct DeveloperOptionsView: View {
+                 do {
+                     try await ImportExport.importAccountJSON(from: url)
+                     let email = AuthManager.shared.currentAppleID ?? ""
+-                    let toastView = ToastView(text: NSLocalizedString("Successfully imported '\(email)'!", comment: ""), detailText: "SideStore should be fully operational!")
++                    let toastView = ToastView(text: String(format: NSLocalizedString("Successfully imported '%@'!", comment: ""), email), detailText: "SideStore should be fully operational!")
+                     toastView.show(in: top)
+                 } catch {
+                     let toastView = ToastView(text: NSLocalizedString("Failed to import account JSON!", comment: ""), detailText: error.localizedDescription)
+@@ -911,10 +911,10 @@ struct DeveloperOptionsView: View {
+         #endif
+         do {
+             if let rotatedURL = try WidgetLogManager.rotateLog() {
+-                let toastView = ToastView(text: NSLocalizedString("Rotated \(logName) Log", comment: ""), detailText: "Saved to WidgetLogs/\(rotatedURL.lastPathComponent)")
++                let toastView = ToastView(text: String(format: NSLocalizedString("Rotated %@ Log", comment: ""), logName), detailText: "Saved to WidgetLogs/\(rotatedURL.lastPathComponent)")
+                 toastView.show(in: top)
+             } else {
+-                let toastView = ToastView(text: NSLocalizedString("\(logName) Log Empty", comment: ""), detailText: "Nothing to rotate.")
++                let toastView = ToastView(text: String(format: NSLocalizedString("%@ Log Empty", comment: ""), logName), detailText: "Nothing to rotate.")
+                 toastView.show(in: top)
+             }
+         } catch {
+diff --git a/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift b/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
+index 446247b..15ff2a9 100644
+--- a/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
++++ b/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
+@@ -288,7 +288,7 @@ public struct ConsoleLogView: View {
+                     showShareSheet = true
+                     #else
+                     if let topVC = UIApplication.shared.topViewController() {
+-                        TVWebFileTransferManager.shared.startExport(fileURL: viewModel.activeLogURL, title: "Export Log", presentingVC: topVC)
++                        TVWebFileTransferManager.shared.startExport(fileURL: viewModel.activeLogURL, title: NSLocalizedString("Export Log", comment: ""), presentingVC: topVC)
+                     }
+                     #endif
+                 }) {
+@@ -509,7 +509,7 @@ public struct ConsoleLogView: View {
+             if viewModel.importedURL == nil {
+                 SwiftUI.Button("Import Log...") {
+                     if let topVC = UIApplication.shared.topViewController() {
+-                        TVWebFileTransferManager.shared.startImport(acceptedExtensions: ["log", "txt"], title: "Import Log File", presentingVC: topVC) { fileURL in
++                        TVWebFileTransferManager.shared.startImport(acceptedExtensions: ["log", "txt"], title: NSLocalizedString("Import Log File", comment: ""), presentingVC: topVC) { fileURL in
+                             guard let fileURL = fileURL else { return }
+                             viewModel.importLog(from: fileURL)
+                         }
+diff --git a/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift b/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
+index 8c786a7..b8a5432 100644
+--- a/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
++++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
+@@ -172,8 +172,8 @@ public struct DirectoryExplorerView: View {
+             let count = vm.selectedURLs.count
+             let input = vm.renameInput
+             return Alert(
+-                title: Text(count == 1 ? "Rename Item" : "Bulk Rename \(count) Items"),
+-                message: Text(count == 1 ? "Enter a new name:" : "Enter a base name (items will be renamed Name_1, Name_2...):"),
++                title: Text(count == 1 ? NSLocalizedString("Rename Item", comment: "") : String(format: NSLocalizedString("Bulk Rename %lld Items", comment: ""), count)),
++                message: Text(count == 1 ? NSLocalizedString("Enter a new name:", comment: "") : NSLocalizedString("Enter a base name (items will be renamed Name_1, Name_2...):", comment: "")),
+                 primaryButton: .default(Text("Rename")) {
+                     vm.bulkRenameSelected(to: input)
+                 },
+@@ -505,9 +505,9 @@ private struct TrailingToolbarMenuView: View {
+                         }
+                     } label: {
+                         if sortOption == option {
+-                            Label("\(option.rawValue) (\(sortAscending ? "Ascending" : "Descending"))", systemImage: sortAscending ? "arrow.up" : "arrow.down")
++                            Label("\(NSLocalizedString(option.rawValue, comment: "")) (\(sortAscending ? NSLocalizedString("Ascending", comment: "") : NSLocalizedString("Descending", comment: "")))", systemImage: sortAscending ? "arrow.up" : "arrow.down")
+                         } else {
+-                            Text(option.rawValue)
++                            Text(NSLocalizedString(option.rawValue, comment: ""))
+                         }
+                     }
+                 }
+@@ -541,7 +541,7 @@ private struct TrailingToolbarMenuView: View {
+                 if !viewModel.isSelectionMode { viewModel.selectedURLs.removeAll() }
+             }
+             ForEach(StorageSortOption.allCases) { option in
+-                SwiftUI.Button("Sort: \(option.rawValue)") {
++                SwiftUI.Button("Sort: \(NSLocalizedString(option.rawValue, comment: ""))") {
+                     if viewModel.sortOption == option {
+                         viewModel.sortAscending.toggle()
+                     } else {

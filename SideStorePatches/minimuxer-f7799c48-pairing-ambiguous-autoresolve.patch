@@ -1,0 +1,42 @@
+diff --git a/Common/PairingFile.swift b/Common/PairingFile.swift
+index 7acf103..5abe061 100644
+--- a/Common/PairingFile.swift
++++ b/Common/PairingFile.swift
+@@ -128,7 +128,14 @@ public enum PairingFileParser {
+         let hasLockdown = missingLockdown.isEmpty
+ 
+         if hasRemoteRP && hasLockdown {
+-            throw PairingError.ambiguous("The pairing file contains credentials for both Remote Pairing and Lockdown protocols. Specify a preferred protocol to resolve ambiguity.")
++            // Auto-resolve: files exported by tools such as iLoader contain both Remote Pairing and
++            // Lockdown credentials. Match PairingProtocol.defaultPort behavior: on iOS/tvOS 17+
++            // prefer Remote Pairing, otherwise Lockdown.
++            if #available(iOS 17.0, tvOS 17.0, *) {
++                return .rppairing
++            } else {
++                return .lockdown
++            }
+         }
+ 
+         if hasRemoteRP {
+diff --git a/Common/PairingProtocol.swift b/Common/PairingProtocol.swift
+index e995808..363d080 100644
+--- a/Common/PairingProtocol.swift
++++ b/Common/PairingProtocol.swift
+@@ -17,13 +17,13 @@ public enum PairingError: LocalizedError, CustomStringConvertible, Sendable {
+     public var errorDescription: String? {
+         switch self {
+         case .unreadable(let reason):
+-            return "The pairing file could not be read: \(reason)"
++            return String(format: NSLocalizedString("The pairing file could not be read: %@", comment: ""), reason)
+         case .invalidPlist(let reason):
+-            return "The pairing file could not be parsed as a property list (plist): \(reason)"
++            return String(format: NSLocalizedString("The pairing file could not be parsed as a property list (plist): %@", comment: ""), reason)
+         case .incomplete(let protocolType, let missingKeys):
+-            return "The pairing file is incomplete for .\(protocolType). Missing keys: \(missingKeys.joined(separator: ", "))."
++            return String(format: NSLocalizedString("The pairing file is incomplete for .%@. Missing keys: %@.", comment: ""), "\(protocolType)", missingKeys.joined(separator: ", "))
+         case .ambiguous(let reason):
+-            return "The pairing file format is ambiguous: \(reason)"
++            return String(format: NSLocalizedString("The pairing file format is ambiguous: %@", comment: ""), reason)
+         }
+     }
+ 

@@ -4,7 +4,8 @@ set -euo pipefail
 # Clones exact LiveContainer/SideStore@6c257acf + submodules (SideSign@752d1ef6)
 # and applies our source-level patches (memory entitlements, Anisette v3 identifier
 # encoding compatibility, database start idempotency, tiered portal fallback,
-# refresh-all deeplink, zh-Hans helpers).
+# refresh-all deeplink, zh-Hans helpers + full UI coverage, minimuxer pairing-file
+# ambiguous-format auto-resolve, on-device Anisette stale adi.pb self-heal).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${1:-SideStore-patched}"
@@ -50,6 +51,10 @@ echo "==> Applying minimuxer dual-stack IPv6 + 10.7.0.1 loopback patch"
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply --check "$SCRIPT_DIR/minimuxer-f7799c48-dualstack-loopback.patch"
 git -C "$TARGET_DIR/Dependencies/minimuxer" apply "$SCRIPT_DIR/minimuxer-f7799c48-dualstack-loopback.patch"
 
+echo "==> Applying minimuxer pairing file ambiguous-format auto-resolve patch (iLoader dual-key files)"
+git -C "$TARGET_DIR/Dependencies/minimuxer" apply --check "$SCRIPT_DIR/minimuxer-f7799c48-pairing-ambiguous-autoresolve.patch"
+git -C "$TARGET_DIR/Dependencies/minimuxer" apply "$SCRIPT_DIR/minimuxer-f7799c48-pairing-ambiguous-autoresolve.patch"
+
 echo "==> Applying SideStore database start idempotency patch (avoid NSCocoaErrorDomain 134081 on retry)"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-6c257acf-database-start-idempotent.patch"
@@ -65,6 +70,14 @@ git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-refreshall-deeplink.p
 echo "==> Applying SideStore zh-Hans SwiftUI localization helper patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-swiftui.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-swiftui.patch"
+
+echo "==> Applying SideStore on-device Anisette stale adi.pb self-heal patch (fixes ADI -45061)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-anisette-adi-selfheal.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-anisette-adi-selfheal.patch"
+
+echo "==> Applying SideStore zh-Hans full-coverage localization patch"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-full-coverage.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-full-coverage.patch"
 
 echo "==> Verifying applied diffs"
 git -C "$TARGET_DIR/Dependencies/SideSign" diff --stat

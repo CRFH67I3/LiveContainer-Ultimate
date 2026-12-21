@@ -1,0 +1,89 @@
+diff --git a/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift b/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
+index 03cc650..99dd764 100644
+--- a/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
++++ b/SideStore/Core/Anisette/OnDeviceAnisetteManager.swift
+@@ -43,6 +43,18 @@ public actor OnDeviceAnisetteManager {
+         provider.isReady()
+     }
+ 
++    /// ADI error codes that indicate the stored `adi.pb` blob is stale, corrupt, from another
++    /// device/account, or was never provisioned locally. When one of these is returned while we
++    /// reused an existing keychain blob, we discard it and perform a fresh local provisioning.
++    private static let recoverableADICodes: Set<Int32> = [
++        -45061, // ADI_ERR_NOT_PROVISIONED
++        -45062, // ADI_ERR_ALREADY_PROVISIONED
++        -45063, // ADI_ERR_INVALID_PROVISIONING
++        -45025, // ADI_ERR_INVALID_ADI
++        -45026, // ADI_ERR_INVALID_DSID
++        -45066  // ADI_ERR_PROVISIONING_EXPIRED
++    ]
++
+     public func fetchAnisetteData() async throws -> ALTAnisetteData {
+         debugLog("[OnDeviceAnisetteManager] [Fetch] Fetching on-device Anisette headers...")
+ 
+@@ -58,6 +70,24 @@ public actor OnDeviceAnisetteManager {
+             debugLog("[OnDeviceAnisetteManager] [Fetch] No existing adi.pb in Keychain -> local in-memory provisioning will be performed")
+         }
+ 
++        do {
++            return try await performFetch(identifierUUID: identifierUUID, existingAdiPbData: existingAdiPbData)
++        } catch let error as AnisetteKit.AnisetteError {
++            // Only self-heal when a cached blob was actually used.
++            if let existing = existingAdiPbData, case .adiError(let code, _) = error, Self.recoverableADICodes.contains(code) {
++                debugLog("[OnDeviceAnisetteManager] [Fetch] ADI error \(code) with cached adi.pb (\(existing.count) bytes) -> clearing stale blob and retrying with fresh local provisioning")
++                resetStoredProvisioningState(identifierUUID: identifierUUID)
++                do {
++                    return try await performFetch(identifierUUID: identifierUUID, existingAdiPbData: nil)
++                } catch let retryError as AnisetteKit.AnisetteError {
++                    throw Self.localizedError(from: retryError)
++                }
++            }
++            throw Self.localizedError(from: error)
++        }
++    }
++
++    private func performFetch(identifierUUID: UUID, existingAdiPbData: Data?) async throws -> ALTAnisetteData {
+         let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
+ 
+         let sourceURLString = UserDefaults.standard.menuAnisetteList.isEmpty ? AnisetteServersManager.defaultSource : UserDefaults.standard.menuAnisetteList
+@@ -81,4 +111,40 @@ public actor OnDeviceAnisetteManager {
+         debugLog("[OnDeviceAnisetteManager] [Fetch] SUCCESS: AnisetteData generated successfully.")
+         return anisetteData
+     }
++
++    private func resetStoredProvisioningState(identifierUUID: UUID) {
++        AnisetteConfigManager.shared.anisetteAdiBlob = nil
++        let identifierDir = provider.provisioningDir.appendingPathComponent(identifierUUID.uuidString.lowercased(), isDirectory: true)
++        try? FileManager.default.removeItem(at: identifierDir)
++    }
++
++    /// Maps AnisetteKit errors to a user-facing localized error while keeping the original code/detail.
++    private static func localizedError(from error: AnisetteKit.AnisetteError) -> NSError {
++        let code: Int
++        let key: String
++        switch error {
++        case .adiError(let adiCode, _):
++            code = Int(adiCode)
++            if adiCode == -45061 {
++                key = "Anisette provisioning failed (-45061): the device is not provisioned. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
++            } else {
++                key = "Anisette operation failed. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
++            }
++        case .httpError(let statusCode, _):
++            code = statusCode
++            key = "Anisette server request failed. Please check your network connection and try again."
++        default:
++            code = -1
++            key = "Anisette operation failed. Please check your network connection and try again. If the problem persists, clear the Anisette data in Settings or switch to a remote Anisette server."
++        }
++        let message = NSLocalizedString(key, comment: "")
++        return NSError(
++            domain: "SideStore.Anisette",
++            code: code,
++            userInfo: [
++                NSLocalizedDescriptionKey: "\(message) (\(error.localizedDescription))",
++                NSUnderlyingErrorKey: error
++            ]
++        )
++    }
+ }
