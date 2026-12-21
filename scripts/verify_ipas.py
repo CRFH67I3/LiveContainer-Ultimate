@@ -262,44 +262,16 @@ def verify_ipa(path: str, edition: str) -> None:
             assert b"downloadDDIWithDdiPath" in headless_bin, "Missing standalone downloadDDI in StikJITHeadless"
             print("  [OK] Offline BundledDDI (Cryptex 5-file + Personalized 3-file) + online download option verified")
 
-        # 8. Verify Built-in LCAnimeTheme + LCModHub + LCQuickSwitcher presence/absence per edition
+        # 8. Verify Built-in LCAnimeTheme + LCModHub + LCQuickSwitcher are NOT embedded
         theme_path = "Payload/LiveContainer.app/Frameworks/LCAnimeTheme.dylib"
         modhub_path = "Payload/LiveContainer.app/Frameworks/LCModHub.dylib"
         switcher_path = "Payload/LiveContainer.app/Frameworks/LCQuickSwitcher.dylib"
         pack_path = "Payload/LiveContainer.app/KanameRana_Default.lctheme"
-        if edition == "ultimate-thememod":
-            assert theme_path in names, "ultimate-thememod MUST include Frameworks/LCAnimeTheme.dylib"
-            assert modhub_path in names, "ultimate-thememod MUST include Frameworks/LCModHub.dylib"
-            assert switcher_path in names, "ultimate-thememod MUST include Frameworks/LCQuickSwitcher.dylib"
-            assert pack_path in names, "ultimate-thememod MUST include KanameRana_Default.lctheme"
-            theme_bin = z.read(theme_path)
-            modhub_bin = z.read(modhub_path)
-            switcher_bin = z.read(switcher_path)
-            assert theme_bin[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"), "Invalid Mach-O header in LCAnimeTheme.dylib"
-            assert modhub_bin[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"), "Invalid Mach-O header in LCModHub.dylib"
-            assert switcher_bin[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"), "Invalid Mach-O header in LCQuickSwitcher.dylib"
-            assert b"1.4.4" in theme_bin, "LCAnimeTheme.dylib missing v1.4.4 version marker!"
-            assert b"LCUltimateBuiltInHostManaged" in theme_bin, "LCAnimeTheme.dylib missing Frame-0 host-managed support!"
-            assert b"LCUltimateBuiltInModHubEnabled" in modhub_bin, "LCModHub.dylib missing host-managed toggle support!"
-            assert b"1.6.3" in modhub_bin, "LCModHub.dylib missing v1.6.3 version marker!"
-            assert b".lcmodhub_bridge.json" in modhub_bin, "LCModHub.dylib missing v1.6.3 bidirectional bridge support!"
-            assert b"syncExternalModsForGame:" in modhub_bin, "LCModHub.dylib missing v1.6.3 external mod sync support!"
-            assert b"LCMHModDescriptionReaderVC" in modhub_bin, "LCModHub.dylib missing v1.6.3 full description reader!"
-            assert b"formatModDescription:" in modhub_bin, "LCModHub.dylib missing v1.6.3 description formatter!"
-            assert b"LCGuestFloatingSwitcherManager" in switcher_bin, "LCQuickSwitcher.dylib missing LCGuestFloatingSwitcherManager!"
-            assert b"LCGuestFloatingSwitcherEnabled" in switcher_bin, "LCQuickSwitcher.dylib missing LCGuestFloatingSwitcherEnabled!"
-            assert b"LCGuestFloatingSwitcherTriggerV2" in switcher_bin, "LCQuickSwitcher.dylib missing LCGuestFloatingSwitcherTriggerV2!"
-            assert b"LCGuestFloatingSwitcherStartVisible" in switcher_bin, "LCQuickSwitcher.dylib missing LCGuestFloatingSwitcherStartVisible!"
-            assert b"LCGuestFloatingSwitcherDiag" in switcher_bin, "LCQuickSwitcher.dylib missing LCGuestFloatingSwitcherDiag!"
-            assert b"1.1.0" in switcher_bin, "LCQuickSwitcher.dylib missing v1.1.0 version marker!"
-            assert b"LiveContainerShared" not in switcher_bin, "LCQuickSwitcher.dylib must NOT link LiveContainerShared!"
-            print("  [OK] Ultimate-ThemeMod built-in LCAnimeTheme v1.4.4 + LCModHub v1.6.3 + LCQuickSwitcher v1.1.0 + KanameRana_Default.lctheme verified")
-        else:
-            assert theme_path not in names, f"{edition} must NOT include LCAnimeTheme.dylib"
-            assert modhub_path not in names, f"{edition} must NOT include LCModHub.dylib"
-            assert switcher_path not in names, f"{edition} must NOT include LCQuickSwitcher.dylib"
-            assert pack_path not in names, f"{edition} must NOT include KanameRana_Default.lctheme"
-            print(f"  [OK] {edition} cleanly excludes built-in theme/mod/switcher modules")
+        assert theme_path not in names, f"{edition} must NOT include LCAnimeTheme.dylib"
+        assert modhub_path not in names, f"{edition} must NOT include LCModHub.dylib"
+        assert switcher_path not in names, f"{edition} must NOT include LCQuickSwitcher.dylib"
+        assert pack_path not in names, f"{edition} must NOT include KanameRana_Default.lctheme"
+        print(f"  [OK] {edition} cleanly excludes built-in theme/mod/switcher modules")
 
         print("  [OK] LCPerformanceJITCenterView + Loopback-First Guide + iOS 27 Self-Pairing verified")
 
@@ -309,12 +281,11 @@ def verify_ipa(path: str, edition: str) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("Usage: verify_ipas.py <ultimate.ipa> <ultimate-thememod.ipa>", file=sys.stderr)
+    if len(sys.argv) != 2:
+        print("Usage: verify_ipas.py <ultimate.ipa>", file=sys.stderr)
         return 2
     verify_ipa(sys.argv[1], "ultimate")
-    verify_ipa(sys.argv[2], "ultimate-thememod")
-    print("\nBOTH EDITIONS PASSED FORENSIC VERIFICATION!")
+    print("\nULTIMATE EDITION PASSED FORENSIC VERIFICATION!")
     return 0
 
 

@@ -1,10 +1,10 @@
-name: Build LiveContainer 3.8.16 Ultimate (Ultimate & Ultimate-ThemeMod)
+name: Build LiveContainer 3.8.16 Ultimate
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish GitHub Release with Ultimate & Ultimate-ThemeMod IPAs"
+        description: "Publish GitHub Release with Ultimate IPA"
         type: boolean
         default: false
       release_tag:
@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   build-ultimate:
-    name: Build SideStore + StikPairFFI + LiveContainer 3.8.16 (Ultimate + ThemeMod)
+    name: Build SideStore + StikPairFFI + LiveContainer 3.8.16 (Ultimate)
     runs-on: xcode-27
     steps:
       - name: Checkout repository
@@ -189,37 +189,7 @@ jobs:
           ls -la LiveContainer/Dependencies
           ls -la LiveContainer/Dependencies/StikPairFFI.xcframework
 
-      - name: Cache Built-in LCAnimeTheme v1.4.4, LCModHub v1.6.3 & LCQuickSwitcher v1.1.0
-        id: modules-cache
-        uses: actions/cache@v4
-        with:
-          path: dist/builtin-modules
-          key: builtin-modules-lcat-144-lcmh-163-lcqs-110-v1
-
-      - name: Fetch Built-in Module Release Artifacts
-        if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p dist/builtin-modules
-          curl -fsSL -o dist/builtin-modules/LCAnimeTheme.dylib \
-            "https://github.com/123huaiyy/LCAnimeTheme/releases/download/v1.4.4/LCAnimeTheme.dylib"
-          curl -fsSL -o dist/builtin-modules/KanameRana_Default.lctheme \
-            "https://github.com/123huaiyy/LCAnimeTheme/releases/download/v1.4.4/KanameRana_Default.lctheme"
-          curl -fsSL -o dist/builtin-modules/LCModHub.dylib \
-            "https://github.com/123huaiyy/LCModHub/releases/download/v1.6.3/LCModHub.dylib"
-          curl -fsSL -o dist/builtin-modules/LCQuickSwitcher.dylib \
-            "https://github.com/123huaiyy/LCQuickSwitcher/releases/download/v1.1.0/LCQuickSwitcher.dylib"
-          ls -lh dist/builtin-modules
-
-      - name: Verify Built-in LCQuickSwitcher Module Dependencies
-        run: |
-          NON_SYS=$(otool -L "$PWD/dist/builtin-modules/LCQuickSwitcher.dylib" | tail -n +3 | awk '{print $1}' | grep -vE '^(/System/Library/Frameworks/|/usr/lib/)' || true)
-          if [ -n "$NON_SYS" ]; then
-            echo "ERROR: LCQuickSwitcher.dylib links non-system libraries:" >&2
-            echo "$NON_SYS" >&2
-            exit 1
-          fi
-
-      - name: Archive Ultimate Edition (Built-in StikJIT 2.0.1 + StikDebug 3.4.0)
+      - name: Archive Ultimate Edition
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -234,7 +204,7 @@ jobs:
             -xcconfig "$PWD/scripts/xcconfig/ultimate.xcconfig" \
             2>&1 | tee build/logs/ultimate.log | tail -n 100
 
-      - name: Package Ultimate & Ultimate-ThemeMod Editions
+      - name: Package Ultimate Edition
         run: |
           chmod +x scripts/package_edition.sh
           mkdir -p dist/releases
@@ -248,25 +218,10 @@ jobs:
             "$PWD/LiveContainer" \
             "$PWD/dist/StikDebug-3.4.0.ipa"
 
-          BUNDLED_DDI_DIR="$PWD/dist/bundled-ddi" \
-          BUILTIN_ANIME_THEME_DYLIB="$PWD/dist/builtin-modules/LCAnimeTheme.dylib" \
-          BUILTIN_THEME_PACK="$PWD/dist/builtin-modules/KanameRana_Default.lctheme" \
-          BUILTIN_MODHUB_DYLIB="$PWD/dist/builtin-modules/LCModHub.dylib" \
-          BUILTIN_QUICK_SWITCHER_DYLIB="$PWD/dist/builtin-modules/LCQuickSwitcher.dylib" \
-          bash scripts/package_edition.sh \
-            ultimate-thememod \
-            "$PWD/build/archive-ultimate.xcarchive" \
-            "$PWD/dist/SideStore-452e5f97-patched.ipa" \
-            "$PWD/dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa" \
-            "$PWD/dylibify" \
-            "$PWD/LiveContainer" \
-            "$PWD/dist/StikDebug-3.4.0.ipa"
-
-      - name: Forensically Verify Both Editions
+      - name: Forensically Verify Ultimate Edition
         run: |
           python3 scripts/verify_ipas.py \
-            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa \
-            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa
+            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa
           (cd dist/releases && shasum -a 256 *.ipa > SHA256SUMS.txt)
           cat dist/releases/SHA256SUMS.txt
 
@@ -280,13 +235,12 @@ jobs:
             sidestore-build.log
           if-no-files-found: ignore
 
-      - name: Upload Ultimate & Ultimate-ThemeMod IPAs
+      - name: Upload Ultimate IPA
         uses: actions/upload-artifact@v4
         with:
-          name: LiveContainer-3.8.16-Ultimate-Editions
+          name: LiveContainer-3.8.16-Ultimate
           path: |
             dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa
-            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa
             dist/releases/SHA256SUMS.txt
 
       - name: Publish GitHub Release (Optional)
@@ -297,18 +251,14 @@ jobs:
           TAG="${{ inputs.release_tag }}"
           cat > dist/releases/release_notes.md <<'EOF'
           - **同步上游更新**：合并上游 LiveContainer **3.8.16**（`8db9124`）；内置 SideStore 升级至 `452e5f97`（新增 iPad 边栏标签组与实验特性开关，已补全简体/繁体中文）；内置 StikDebug 升级至 **3.4.0**（回环 VPN 配置改用 Clash Mi 与 `loopback.yaml`，新增连接重试协调与实时活动提示，已补全中文翻译）。
-          - **更新内置 [`LCAnimeTheme v1.4.4`](https://github.com/123huaiyy/LCAnimeTheme/releases/tag/v1.4.4)**（`Ultimate-ThemeMod`）：
-            - 修复横屏下布局切换被覆盖的问题，支持横屏布局策略选择；新增横幅磁贴、聚合文件夹、精选混合桌面共 9 种布局，支持背景图裁剪与图标圆角规范化。
-            - 同步 iOS 26 底部/顶部液态玻璃明暗及主题色调、修复设置开关色彩、搜索框文字截断与聚合文件夹点击问题；ThemeMod 下隐藏原版重复「App」大标题与搜索框。
-          - **更新内置 [`LCQuickSwitcher v1.1.0`](https://github.com/123huaiyy/LCQuickSwitcher/releases/tag/v1.1.0)**（`Ultimate-ThemeMod`）：
-            - 新增双指长按（0.35s）与三指轻点手势，支持悬浮球面板内直接切换触发方式、大小与默认显隐，修复旧版呼出卡顿并移除 `makeKeyAndVisible` 抢焦点。
-          - **内置 StikDebug 3.4.0 返回键修复**（双版本均包含）：
+          - **汉化完善**：补全 SideStore BETA 测试提示、开发者选项（Widget 选项/日志轮转）、健康检查「需要操作」说明与刷新记录错误描述等中文翻译；在设置页底部版本文本下方新增系统版本与设备型号信息。
+          - **精简版本**：移除 `Ultimate-ThemeMod`（内置主题 + Mod 零闪烁版），仅保留默认 `Ultimate` 版本。
+          - **内置 StikDebug 3.4.0 返回键修复**：
             - 恢复像 SideStore 一致的左上角导航栏 `escape` 返回按钮，避开与 StikDebug 原有左上角按钮重叠导致的同触闪退。
           EOF
           gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" \
             dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa \
-            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate-ThemeMod.ipa \
             dist/releases/SHA256SUMS.txt \
             --title "LiveContainer 3.8.16 Ultimate ($TAG)" \
             --notes-file dist/releases/release_notes.md \

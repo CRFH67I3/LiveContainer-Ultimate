@@ -89,6 +89,10 @@ echo "==> Applying SideStore zh-Hans full-coverage localization patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-full-coverage.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-044bd72a-zh-hans-full-coverage.patch"
 
+echo "==> Applying SideStore remaining zh-Hans/zh-Hant localization patch"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-remaining-zh-localization.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-remaining-zh-localization.patch"
+
 echo "==> Verifying applied diffs"
 git -C "$TARGET_DIR/Dependencies/SideSign" diff --stat
 git -C "$TARGET_DIR" diff --stat

@@ -1,0 +1,330 @@
+diff --git a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
+--- a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
++++ b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
+@@ -165,7 +165,7 @@
+                     #else
+                     let title = "TOP SHELF OPTIONS"
+                     #endif
+-                    Text(title)
++                    Text(NSLocalizedString(title, comment: ""))
+                         .font(.system(size: 13, weight: .semibold))
+                         .foregroundColor(Color.white.opacity(0.6))
+                         .padding(.horizontal, 16)
+@@ -182,7 +182,7 @@
+                                 #else
+                                 let title = "Reload Top Shelf"
+                                 #endif
+-                                Text(title)
++                                Text(NSLocalizedString(title, comment: ""))
+                                     .font(.system(size: 17, weight: .bold))
+                                     .foregroundColor(.white)
+                                 Spacer()
+@@ -204,7 +204,7 @@
+                                 #else
+                                 let title = "Rotate Top Shelf Log"
+                                 #endif
+-                                Text(title)
++                                Text(NSLocalizedString(title, comment: ""))
+                                     .font(.system(size: 17, weight: .bold))
+                                     .foregroundColor(.white)
+                                 Spacer()
+@@ -695,10 +695,10 @@
+         do {
+             let zipPath = try await safeDumpProfiles(docsURL.path)
+             let fileName = URL(fileURLWithPath: zipPath).lastPathComponent
+-            dumpProfilesAlertMessage = "Profiles saved to:\n\(fileName)"
++            dumpProfilesAlertMessage = String(format: NSLocalizedString("Profiles saved to:\n%@", comment: ""), fileName)
+             showDumpProfilesAlert = true
+         } catch {
+-            dumpProfilesAlertMessage = "Failed to dump profiles:\n\(error.localizedDescription)"
++            dumpProfilesAlertMessage = String(format: NSLocalizedString("Failed to dump profiles:\n%@", comment: ""), error.localizedDescription)
+             showDumpProfilesAlert = true
+         }
+     }
+@@ -871,7 +871,7 @@
+         let started = BackgroundServiceManager.ensureBackgroundServicesStarted()
+         let modeName = UserDefaults.standard.backgroundServiceMode.displayName
+         if started {
+-            let toastView = ToastView(text: NSLocalizedString("Started Background Service", comment: ""), detailText: "\(modeName) keepalive is running.")
++            let toastView = ToastView(text: NSLocalizedString("Started Background Service", comment: ""), detailText: String(format: NSLocalizedString("%@ keepalive is running.", comment: ""), modeName))
+             toastView.show(in: top)
+         } else {
+             let toastView = ToastView(text: NSLocalizedString("Background Service Disabled", comment: ""), detailText: "Enable background service in User Customizations.")
+@@ -911,7 +911,7 @@
+         #endif
+         do {
+             if let rotatedURL = try WidgetLogManager.rotateLog() {
+-                let toastView = ToastView(text: String(format: NSLocalizedString("Rotated %@ Log", comment: ""), logName), detailText: "Saved to WidgetLogs/\(rotatedURL.lastPathComponent)")
++                let toastView = ToastView(text: String(format: NSLocalizedString("Rotated %@ Log", comment: ""), logName), detailText: String(format: NSLocalizedString("Saved to WidgetLogs/%@", comment: ""), rotatedURL.lastPathComponent))
+                 toastView.show(in: top)
+             } else {
+                 let toastView = ToastView(text: String(format: NSLocalizedString("%@ Log Empty", comment: ""), logName), detailText: "Nothing to rotate.")
+diff --git a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
+--- a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
++++ b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
+@@ -40,7 +40,7 @@
+                             Text("Action Required")
+                                 .font(.title2)
+                                 .fontWeight(.bold)
+-                            Text(err.localizedDescription)
++                            Text(HealthCheckErrorLocalizer.message(for: err))
+                                 .font(.subheadline)
+                                 .foregroundColor(.secondary)
+                                 .multilineTextAlignment(.center)
+@@ -124,7 +124,7 @@
+                     HStack {
+                         Text("Active Protocol")
+                         Spacer()
+-                        Text(viewModel.activeProtocol)
++                        Text(NSLocalizedString(viewModel.activeProtocol, comment: ""))
+                             .foregroundColor(.secondary)
+                     }
+                 } else {
+@@ -132,7 +132,7 @@
+                     HStack {
+                         Text("Active Protocol")
+                         Spacer()
+-                        Text(viewModel.activeProtocol)
++                        Text(NSLocalizedString(viewModel.activeProtocol, comment: ""))
+                             .foregroundColor(.secondary)
+                     }
+                 }
+@@ -306,3 +306,98 @@
+         .padding(.vertical, 4)
+     }
+ }
++
++
++private enum HealthCheckErrorLocalizer {
++    static func message(for error: MinimuxerError) -> String {
++        let headline: String
++        let reason: String?
++        switch error {
++        case .noDevice(let r):
++            headline = "Cannot reach the target device"
++            reason = r
++        case .noConnection(let r):
++            headline = "No network connection available"
++            reason = r
++        case .notReachable(let r):
++            headline = "The target device is unreachable"
++            reason = r
++        case .noVPN(let r):
++            headline = "VPN tunnel is not connected"
++            reason = r
++        case .invalidVPN(let r):
++            headline = "VPN tunnel configuration is invalid"
++            reason = r
++        case .notStarted(let r):
++            headline = "Minimuxer has not been started"
++            reason = r
++        case .pairingNotLoaded(let r):
++            headline = "No valid pairing file has been loaded"
++            reason = r
++        case .connectionModeNotConfigured(let r):
++            headline = "Connection mode is not configured"
++            reason = r
++        case .restartAlreadyInProgressError(let r):
++            headline = "A restart is already in progress"
++            reason = r
++        case .invalidPairing(let proto, let r):
++            headline = "The pairing file is invalid"
++            reason = "\(proto): \(r)"
++        case .muxerNotListening(let r):
++            headline = "The usbmuxd fake server is not listening"
++            reason = r
++        case .mount(_, let r):
++            headline = "Failed to mount the Developer Disk Image (DDI)"
++            reason = r
++        default:
++            return NSLocalizedString(error.localizedDescription, comment: "")
++        }
++        let localizedHeadline = NSLocalizedString(headline, comment: "")
++        guard let reason, !reason.isEmpty else { return localizedHeadline }
++        let localizedReason = localizeReason(reason)
++        if localizedReason.isEmpty || localizedReason == localizedHeadline {
++            return localizedHeadline
++        }
++        return localizedHeadline + "\n" + localizedReason
++    }
++
++    private static func localizeReason(_ reason: String) -> String {
++        let exactKeys = [
++            "No utun interface detected — LocalDevVPN is not connected",
++            "utun is present but no ipsec/IKEv2 interface found — LocalDevVPN may not support the lockdown protocol on iOS 26.4+",
++            "No wifi interface satisfied",
++            "Minimuxer has not been started",
++            "No valid pairing file has been loaded",
++            "No valid pairing file has been loaded in Minimuxer",
++            "Usbmuxd fake server is not listening",
++            "Pairing dictionary is missing in gateway",
++            "Pairing file is missing UDID value",
++            "DDI mount path not set",
++            "Reachable device IP not found",
++            "No existing pairing file found in gateway during restart",
++            "No device UDID available for ListDevices response",
++            "No pairing file data available for ReadPairRecord"
++        ]
++        if exactKeys.contains(reason) {
++            return NSLocalizedString(reason, comment: "")
++        }
++        let prefixes: [(String, String)] = [
++            ("VPN tunnel iface is up but tunnel peer IP is not yet reachable — VPN may not be routing device traffic correctly. Cause: ", "VPN tunnel interface is up, but the tunnel peer IP is not reachable yet — the VPN may not be routing device traffic correctly. Cause: %@"),
++            ("Remote endpoint IP is not configured or reachable. Cause: ", "Remote endpoint IP is not configured or reachable. Cause: %@")
++        ]
++        for (prefix, formatKey) in prefixes where reason.hasPrefix(prefix) {
++            let detail = String(reason.dropFirst(prefix.count))
++            return String(format: NSLocalizedString(formatKey, comment: ""), detail)
++        }
++        let dynamicPatterns: [(String, String, String)] = [
++            ("Remote endpoint ", " is configured, but TCP port poll failed — target device is unreachable", "Remote endpoint %@ is configured, but TCP port poll failed — target device is unreachable"),
++            ("VPN tunnel iface is up and tunnel peer IP ", " is known, but TCP port poll failed — device may be unreachable on this interface", "VPN tunnel interface is up and tunnel peer IP %@ is known, but TCP port poll failed — device may be unreachable on this interface"),
++            ("Unable to read pre-17 image files at: ", "", "Unable to read pre-17 image files at: %@")
++        ]
++        for (prefix, suffix, formatKey) in dynamicPatterns where reason.hasPrefix(prefix) && reason.hasSuffix(suffix) {
++            let detail = String(reason.dropFirst(prefix.count).dropLast(suffix.count))
++            return String(format: NSLocalizedString(formatKey, comment: ""), detail)
++        }
++        return reason
++    }
++}
+diff --git a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
+--- a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
+@@ -67,7 +67,7 @@
+                                     isEditing = false
+                                     errorMessage = nil
+                                 } catch {
+-                                    errorMessage = "Failed to read file: \(error.localizedDescription)"
++                                    errorMessage = String(format: NSLocalizedString("Failed to read file: %@", comment: ""), error.localizedDescription)
+                                 }
+                             }
+                         }
+@@ -138,11 +138,11 @@
+                             isEditing = false
+                             errorMessage = nil
+                         } catch {
+-                            errorMessage = "Failed to read file: \(error.localizedDescription)"
++                            errorMessage = String(format: NSLocalizedString("Failed to read file: %@", comment: ""), error.localizedDescription)
+                         }
+                     }
+                 case .failure(let error):
+-                    errorMessage = "Failed to select file: \(error.localizedDescription)"
++                    errorMessage = String(format: NSLocalizedString("Failed to select file: %@", comment: ""), error.localizedDescription)
+                 }
+             }
+             #endif
+diff --git a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
+--- a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
++++ b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
+@@ -273,7 +273,7 @@
+ 
+     private func saveEditedContent() {
+         guard let data = editedContent.data(using: .utf8) else {
+-            invalidPlistMessage = "Could not encode text as UTF-8."
++            invalidPlistMessage = NSLocalizedString("Could not encode text as UTF-8.", comment: "")
+             showingInvalidPlistAlert = true
+             return
+         }
+@@ -281,7 +281,7 @@
+         do {
+             _ = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+         } catch {
+-            invalidPlistMessage = "The property list contains syntax errors: \(error.localizedDescription)"
++            invalidPlistMessage = String(format: NSLocalizedString("The property list contains syntax errors: %@", comment: ""), error.localizedDescription)
+             showingInvalidPlistAlert = true
+             return
+         }
+@@ -292,7 +292,7 @@
+             UserDefaults.standard.setPairingFileEditSuppressed(true, forHash: currentSHA256)
+             isEditing = false
+         } catch {
+-            invalidPlistMessage = "Failed to save pairing file: \(error.localizedDescription)"
++            invalidPlistMessage = String(format: NSLocalizedString("Failed to save pairing file: %@", comment: ""), error.localizedDescription)
+             showingInvalidPlistAlert = true
+         }
+     }
+diff --git a/SideStore/Core/Operations/Errors/OperationError.swift b/SideStore/Core/Operations/Errors/OperationError.swift
+--- a/SideStore/Core/Operations/Errors/OperationError.swift
++++ b/SideStore/Core/Operations/Errors/OperationError.swift
+@@ -123,7 +123,79 @@
+     }
+ 
+     public var failureReason: String? {
+-        return NSLocalizedString(self.rawDescription, comment: "")
++        return self.localizedFailureReason
++    }
++
++    private var localizedFailureReason: String {
++        switch self {
++        case .noInstalledApps:
++            return NSLocalizedString("There are no active sideloaded apps to refresh.", comment: "")
++        case .noSources:
++            return NSLocalizedString("There are no SideStore sources.", comment: "")
++        case .notAuthenticated:
++            return NSLocalizedString("You are not signed in.", comment: "")
++        case .timedOut:
++            return NSLocalizedString("The operation timed out.", comment: "")
++        case .unableToConnectSideJIT:
++            return NSLocalizedString("Unable to connect to SideJITServer. Please check that you are on the same Wi-Fi of and your Firewall has been set correctly on your server.", comment: "")
++        case .unableToRespondSideJITDevice:
++            return NSLocalizedString("SideJITServer is unable to connect to your iDevice. Please make sure you have paired your iDevice by running 'SideJITServer -y', or try refreshing SideJITServer from Settings.", comment: "")
++        case .unknownResult:
++            return NSLocalizedString("The operation returned an unknown result.", comment: "")
++
++        case .cacheClearError(let errors):
++            return String(format: NSLocalizedString("An error occurred while clearing the cache: %@", comment: ""), errors.joined(separator: "\n"))
++        case .certificateExpired(let appName):
++            return String(format: NSLocalizedString("The signing certificate used to install “%@” has expired. Please re-sign or reinstall the app.", comment: ""), appName)
++        case .certificateRevoked(let appName):
++            return String(format: NSLocalizedString("The signing certificate used to install “%@” was revoked on the Apple Developer portal. Please re-sign or reinstall the app.", comment: ""), appName)
++        case .customCertificateExpired(_, let activeTeam):
++            return String(format: NSLocalizedString("Your active custom/third-party signing certificate (Team: %@) has expired.\n\nIf you did not intend to use a custom certificate, please reset it in Settings -> Advanced -> Certificates.", comment: ""), activeTeam)
++        case .customCertificateRevoked(_, let activeTeam):
++            return String(format: NSLocalizedString("Your active custom/third-party signing certificate (Team: %@) was revoked on the Developer Portal.\n\nIf you did not intend to use a custom certificate, please reset it in Settings -> Advanced -> Certificates.", comment: ""), activeTeam)
++        case .forbidden(let reason, _, _):
++            return reason
++        case .invalidApp(let reason):
++            return String(format: NSLocalizedString("The app is in an invalid format: %@", comment: ""), reason)
++        case .invalidPairingFile(let reason):
++            return String(format: NSLocalizedString("The current pairing file is invalid. Reason: %@\n\nPlease make sure to input a valid pairing file! If the issue persists, replace your pairing with iloader or idevice_pair.", comment: ""), reason)
++        case .invalidParameters(let msg):
++            return String(format: NSLocalizedString("Invalid parameters: \n%@", comment: ""), msg)
++        case .invalidResponse(let reason):
++            return String(format: NSLocalizedString("Invalid server response: %@", comment: ""), reason)
++        case .invalidVPN(let reason):
++            return String(format: NSLocalizedString("VPN Connection Error:\n%@\n\nPlease make sure LocalDevVPN is connected and running properly.", comment: ""), reason)
++        case .minimuxerNotStarted(let reason):
++            return String(format: NSLocalizedString("Minimuxer has not been started yet: %@\n\nPlease complete pairing or start minimuxer before performing operations.", comment: ""), reason)
++        case .missingAppBundle(let reason):
++            return String(format: NSLocalizedString("The app bundle could not be found: %@", comment: ""), reason)
++        case .missingAppGroup(let name):
++            return String(format: NSLocalizedString("SideStore's shared app group “%@” could not be accessed.", comment: ""), name)
++        case .missingInfoPlist(let reason):
++            return String(format: NSLocalizedString("The app's Info.plist could not be found: %@", comment: ""), reason)
++        case .missingProvisioningProfile(let reason):
++            return String(format: NSLocalizedString("A provisioning profile for the app could not be found: %@", comment: ""), reason)
++        case .missingUpdate(let appName):
++            return String(format: NSLocalizedString("No supported update could be found for “%@”.", comment: ""), appName)
++        case .noConnection(let reason):
++            return String(format: NSLocalizedString("Network Connection Error:\n%@\n\nPlease connect to Wi-Fi before attempting further operations.", comment: ""), reason)
++        case .noDevice(let reason):
++            return String(format: NSLocalizedString("SideStore is unable to reach the device endpoint:\n%@\n\nPlease check your Connection Configuration in Settings.", comment: ""), reason)
++        case .noVPN(let reason):
++            return String(format: NSLocalizedString("VPN Connection Error:\n%@\n\nPlease make sure LocalDevVPN is connected and running properly.", comment: ""), reason)
++        case .notReachable(let reason):
++            return reason.isEmpty ? NSLocalizedString("Device is not reachable at the specified IP or Endpoint.", comment: "") : reason
++        case .openAppFailed(let name):
++            return String(format: NSLocalizedString("SideStore was denied permission to launch %@.", comment: ""), name)
++        case .pairingNotComplete(let reason):
++            return String(format: NSLocalizedString("Pairing Required: %@\n\nWithout a valid pairing file, SideStore operations cannot connect to your device. Please pair your device or import a valid pairing file.", comment: ""), reason)
++        case .pledgeInactive(let appName):
++            return String(format: NSLocalizedString("Your pledge is no longer active. Please renew it to continue using %@ normally.", comment: ""), appName)
++        case .SideJITIssue(let error):
++            return String(format: NSLocalizedString("An error occurred while using SideJIT: %@", comment: ""), error)
++        case .unknownUDID(let reason):
++            return String(format: NSLocalizedString("SideStore could not determine this device's UDID: %@\n\nPlease replace your pairing using iloader or idevice_pair.", comment: ""), reason)
++        }
+     }
+ 
+     public var recoverySuggestion: String? {
