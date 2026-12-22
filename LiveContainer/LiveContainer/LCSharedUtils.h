@@ -7,6 +7,7 @@
 + (NSString *_Nonnull)appLanguage NS_SWIFT_NAME(appLanguage());
 + (NSString *_Nonnull)localizedAppStringForKey:(NSString *_Nonnull)key NS_SWIFT_NAME(localizedAppString(forKey:));
 + (void)addReturnToLiveContainerButtonToNavigationItem:(UINavigationItem *_Nonnull)navigationItem;
++ (void)addReturnToLiveContainerRightButtonToNavigationItem:(UINavigationItem *_Nonnull)navigationItem;
 + (NSString*) teamIdentifier;
 + (NSString *)appGroupID;
 + (NSURL*) appGroupPath;

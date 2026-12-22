@@ -40,6 +40,7 @@
 - **单 App 槽位**：将 **LiveContainer 3.8.16** + **SideStore 0.7.0** + **StikDebug 3.4.0 / StikJIT 2.0.1** 整合为单个 IPA，免费个人 Apple ID 仅占 1 个应用槽位。
 - **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`452e5f97`）。
 - **零新增扩展**：复用原版既有的 `LiveProcess.appex` 承载辅助进程，严格保持原版 4 个 `.appex`（共 5 个 App ID），完整保留原始 Bundle ID `com.kdt.livecontainer`，支持从原版或其他版本无损覆盖升级。
+- **内置 SideStore 退出按钮补全**：底部 5 个 dock 标签页根页面均提供 `escape` 退出当前程序按钮（轻触反馈 + 防重复触发，点击返回 LiveContainer）。「我的应用」保留原有左上角按钮且不在右上角重复；「新闻 / 软件源 / 浏览 / 设置」新增右上角按钮（浏览页保留原有排序按钮）。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）
 - **Storyboard / XIB 原生编译本地化**：通过 Apple `ibtool --strings-file` + `ibtool --compile` 将 SideStore 全部 8 个 Storyboard / XIB（`Main`、`Settings`、`Authentication`、`Sources`、`InstalledAppsCollectionHeaderView`、`UpdateCollectionViewCell`、`AboutPatreonHeaderView`、`SettingsHeaderFooterView`）原生编译至 `zh-Hans.lproj/`（并将原英文移至 `en.lproj/`），彻底解决底部标签栏（`新闻 / 软件源 / 浏览 / 我的应用 / 设置`）、设置页列表（`名称 / 邮箱 / 账号类型 / 支持团队 / 更换应用图标 / 后台自动刷新 / 刷新时防止息屏 / 允许 Siri 刷新应用...`）等静态界面不生效的问题。

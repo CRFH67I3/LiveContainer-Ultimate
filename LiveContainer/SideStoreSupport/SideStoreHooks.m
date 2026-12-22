@@ -101,6 +101,42 @@ void SideStoreMyAppsViewController_hook_viewDidload(UICollectionViewController* 
 
 
 
+// Top-right return-to-LiveContainer button for the other 4 dock root pages (News, Sources, Browse, Settings).
+// My Apps keeps its existing top-left escape button, so it is intentionally not listed here.
+static void SideStoreTabRoot_hook_addRightReturnButton(UIViewController *self) {
+    UINavigationController *nav = self.navigationController;
+    if (nav && nav.viewControllers.firstObject != self) {
+        return;
+    }
+    [LCSharedUtils addReturnToLiveContainerRightButtonToNavigationItem:self.navigationItem];
+}
+
+#define LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(ClassName) \
+static void (*SideStore##ClassName##_orig_viewDidLoad)(UIViewController *self, SEL cmd) = nil; \
+static void SideStore##ClassName##_hook_viewDidLoad(UIViewController *self, SEL cmd) { \
+    if (!SideStore##ClassName##_orig_viewDidLoad) return; \
+    SideStore##ClassName##_orig_viewDidLoad(self, cmd); \
+    SideStoreTabRoot_hook_addRightReturnButton(self); \
+}
+
+// Only hook viewDidLoad implementations owned by the target class itself; skipping inherited
+// IMPs avoids replacing UIKit superclass implementations for unrelated view controllers.
+#define LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(ClassName) do { \
+    Class cls = PrivClass(ClassName); \
+    Method method = cls ? class_getInstanceMethod(cls, @selector(viewDidLoad)) : NULL; \
+    Class superCls = cls ? class_getSuperclass(cls) : Nil; \
+    Method superMethod = (superCls && method) ? class_getInstanceMethod(superCls, @selector(viewDidLoad)) : NULL; \
+    if (method && (!superMethod || method_getImplementation(method) != method_getImplementation(superMethod))) { \
+        SideStore##ClassName##_orig_viewDidLoad = (void (*)(UIViewController *, SEL))method_getImplementation(method); \
+        method_setImplementation(method, (IMP)SideStore##ClassName##_hook_viewDidLoad); \
+    } \
+} while (0)
+
+LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(NewsViewController)
+LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(SourcesViewController)
+LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(BrowseViewController)
+LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(SettingsViewController)
+
 void installSideStoreHooks(void) {
 
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));
@@ -114,11 +150,16 @@ void installSideStoreHooks(void) {
     method_setImplementation(altStoreSourceURLMethod, (IMP)SideStoreSource_hook_altStoreSourceURL);
     
     if (!NSUserDefaults.isLiveProcess) {
-        // add escape button
+        // add escape button (top-left) on My Apps
         Method viewDidLoadMethod = class_getInstanceMethod(PrivClass(MyAppsViewController), @selector(viewDidLoad));
         SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
         method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
-        
+
+        // add escape button (top-right) on News / Sources / Browse / Settings
+        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(NewsViewController);
+        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(SourcesViewController);
+        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(BrowseViewController);
+        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(SettingsViewController);
     }
     
 

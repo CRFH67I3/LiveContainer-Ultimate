@@ -58,6 +58,16 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     return key.loc;
 }
 
++ (UIBarButtonItem *)returnToLiveContainerBarButtonItem {
+    UIBarButtonItem *button = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"escape"]
+                                                            style:UIBarButtonItemStylePlain
+                                                           target:self
+                                                           action:@selector(returnToLiveContainer:)];
+    button.accessibilityIdentifier = @"LCReturnToLiveContainer";
+    button.accessibilityLabel = @"lc.common.returnToLiveContainer".loc;
+    return button;
+}
+
 + (void)addReturnToLiveContainerButtonToNavigationItem:(UINavigationItem *)navigationItem {
     NSString *identifier = @"LCReturnToLiveContainer";
     NSArray<UIBarButtonItem *> *items = navigationItem.leftBarButtonItems ?: @[];
@@ -66,17 +76,35 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             return;
         }
     }
-    UIBarButtonItem *button = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"escape"]
-                                                            style:UIBarButtonItemStylePlain
-                                                           target:self
-                                                           action:@selector(returnToLiveContainer:)];
-    button.accessibilityIdentifier = identifier;
-    button.accessibilityLabel = @"lc.common.returnToLiveContainer".loc;
-    navigationItem.leftBarButtonItems = [items arrayByAddingObject:button];
+    navigationItem.leftBarButtonItems = [items arrayByAddingObject:[self returnToLiveContainerBarButtonItem]];
+}
+
++ (void)addReturnToLiveContainerRightButtonToNavigationItem:(UINavigationItem *)navigationItem {
+    NSString *identifier = @"LCReturnToLiveContainer";
+    NSArray<UIBarButtonItem *> *items = navigationItem.rightBarButtonItems ?: @[];
+    for (UIBarButtonItem *item in items) {
+        if ([item.accessibilityIdentifier isEqualToString:identifier]) {
+            return;
+        }
+    }
+    // rightBarButtonItems[0] is the trailing-most (top-right) item; keep existing items (e.g. Browse sort button).
+    navigationItem.rightBarButtonItems = [@[[self returnToLiveContainerBarButtonItem]] arrayByAddingObjectsFromArray:items];
 }
 
 + (void)returnToLiveContainer:(UIBarButtonItem *)sender {
-    [self launchToGuestAppWithClassicMode:0];
+    static BOOL returning = NO;
+    if (returning) {
+        return;
+    }
+    returning = YES;
+    UIImpactFeedbackGenerator *haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [haptic impactOccurred];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self launchToGuestAppWithClassicMode:0];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            returning = NO;
+        });
+    });
 }
 
 + (NSString*) teamIdentifier {

@@ -1,0 +1,48 @@
+diff --git a/AltStore/Browse/BrowseViewController.swift b/AltStore/Browse/BrowseViewController.swift
+--- a/AltStore/Browse/BrowseViewController.swift
++++ b/AltStore/Browse/BrowseViewController.swift
+@@ -11,6 +11,8 @@
+ import CoreData
+ @preconcurrency import Nuke
+ 
++// @livecontainer
++@objc(BrowseViewController)
+ class BrowseViewController: UICollectionViewController
+ {
+     // Nil == Show apps from all sources.
+diff --git a/AltStore/News/NewsViewController.swift b/AltStore/News/NewsViewController.swift
+--- a/AltStore/News/NewsViewController.swift
++++ b/AltStore/News/NewsViewController.swift
+@@ -39,6 +39,8 @@
+     }
+ }
+ 
++// @livecontainer
++@objc(NewsViewController)
+ class NewsViewController: UICollectionViewController
+ {
+     // Nil == Show news from all sources.
+diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
+--- a/AltStore/Settings/SettingsViewController.swift
++++ b/AltStore/Settings/SettingsViewController.swift
+@@ -117,6 +117,8 @@
+     }
+ }
+ 
++// @livecontainer
++@objc(SettingsViewController)
+ final class SettingsViewController: UITableViewController
+ {
+     private var activeTeam: ALTTeam?
+diff --git a/AltStore/Sources/SourcesViewController.swift b/AltStore/Sources/SourcesViewController.swift
+--- a/AltStore/Sources/SourcesViewController.swift
++++ b/AltStore/Sources/SourcesViewController.swift
+@@ -23,6 +23,8 @@
+     static let showError = UIAction.Identifier("io.sidestore.showError")
+ }
+ 
++// @livecontainer
++@objc(SourcesViewController)
+ final class SourcesViewController: UICollectionViewController
+ {
+     var deepLinkSourceURL: URL? {
