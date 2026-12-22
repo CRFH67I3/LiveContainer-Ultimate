@@ -38,7 +38,7 @@
 
 ### 1. 真正三合一，零额外 App ID 消耗
 - **单 App 槽位**：将 **LiveContainer 3.8.16** + **SideStore 0.7.0** + **StikDebug 3.4.0 / StikJIT 2.0.1** 整合为单个 IPA，免费个人 Apple ID 仅占 1 个应用槽位。
-- **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 底部信息栏同步支持显示设备型号，并合并最新 `iloader` 配对文件修复（`452e5f97`）。
+- **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`452e5f97`）。
 - **零新增扩展**：复用原版既有的 `LiveProcess.appex` 承载辅助进程，严格保持原版 4 个 `.appex`（共 5 个 App ID），完整保留原始 Bundle ID `com.kdt.livecontainer`，支持从原版或其他版本无损覆盖升级。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）

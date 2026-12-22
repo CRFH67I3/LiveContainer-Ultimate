@@ -93,6 +93,10 @@ echo "==> Applying SideStore remaining zh-Hans/zh-Hant localization patch"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-remaining-zh-localization.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-remaining-zh-localization.patch"
 
+echo "==> Applying SideStore settings version footer patch (own version + iOS/device + LC version)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-settings-version-info.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-settings-version-info.patch"
+
 echo "==> Verifying applied diffs"
 git -C "$TARGET_DIR/Dependencies/SideSign" diff --stat
 git -C "$TARGET_DIR" diff --stat

@@ -1,0 +1,67 @@
+diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
+--- a/AltStore/Settings/SettingsViewController.swift
++++ b/AltStore/Settings/SettingsViewController.swift
+@@ -419,9 +419,40 @@ final class SettingsViewController: UITableViewController
+ private extension SettingsViewController
+ {
+     
+-    private func getVersionAttributedString() -> NSAttributedString {
+-        let appVersion = Bundle.Info.activeBundleVersion
++    private var sideStoreVersion: String {
++        let info = Bundle.main.infoDictionary
++        let version = (info?["CFBundleShortVersionString"] as? String) ?? "?.?.?"
++        let build = (info?["CFBundleVersion"] as? String).map { " (\($0))" } ?? "(????)"
++        return NSLocalizedString(String(format: "Version %@%@", version, build), comment: "SideStore Version")
++    }
++
++    private var liveContainerVersion: String? {
++        let hostURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
++        guard let bundle = Bundle(url: hostURL),
++              let info = bundle.infoDictionary,
++              (bundle.bundleIdentifier == "com.kdt.livecontainer" || info["LCVersionInfo"] != nil),
++              let version = info["CFBundleShortVersionString"] as? String else {
++            return nil
++        }
++        if let versionInfo = info["LCVersionInfo"] as? String, !versionInfo.isEmpty {
++            return "LC \(version)-\(versionInfo)"
++        }
++        return "LC \(version)"
++    }
++
++    private var secondaryVersionLines: [String] {
+         let iosVersion = "iOS \(UIDevice.current.systemVersion) (\(ProcessInfo.processInfo.operatingSystemBuild))"
++        let machine = ProcessInfo.processInfo.machineModel
++        var lines = [machine.isEmpty ? iosVersion : "\(iosVersion), \(machine)"]
++        if let liveContainerVersion = liveContainerVersion {
++            lines.append(liveContainerVersion)
++        }
++        return lines
++    }
++
++    private func getVersionAttributedString() -> NSAttributedString {
++        let appVersion = sideStoreVersion
++        let detailVersions = secondaryVersionLines.joined(separator: "\n")
+         
+         let paragraphStyle = NSMutableParagraphStyle()
+         paragraphStyle.alignment = .center
+@@ -439,7 +470,7 @@ private extension SettingsViewController
+         )
+         
+         let iosVersionAttr = NSAttributedString(
+-            string: "\n" + iosVersion,
++            string: "\n" + detailVersions,
+             attributes: [
+                 .font: UIFont.systemFont(ofSize: 12),
+                 .foregroundColor: UIColor.white.withAlphaComponent(0.5),
+@@ -453,9 +484,8 @@ private extension SettingsViewController
+     }
+     
+     @objc private func copyVersionLabelTapped() {
+-        let appVersion = Bundle.Info.activeBundleVersion
+-        let iosVersion = "iOS \(UIDevice.current.systemVersion) (\(ProcessInfo.processInfo.operatingSystemBuild))"
+-        let fullText = "\(appVersion)\n\(iosVersion)"
++        let appVersion = sideStoreVersion
++        let fullText = ([appVersion] + secondaryVersionLines).joined(separator: "\n")
+         #if !os(tvOS)
+         UIPasteboard.general.string = fullText.hasPrefix("Version ") ? String(fullText.dropFirst("Version ".count)) : fullText
+         #endif

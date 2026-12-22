@@ -5,7 +5,6 @@
 //  Created by s s on 2024/8/21.
 //
 
-import Darwin
 import Foundation
 import SwiftUI
 import UserNotifications
@@ -478,21 +477,17 @@ struct LCSettingsView: View {
                     Text("lc.settings.warning".loc)
                 }
                 
-                VStack(spacing: 2) {
+                VStack{
                     Text(LCUtils.getVersionInfo())
                         .foregroundStyle(.gray)
                         .onTapGesture(count: 5) {
                             sharedModel.developerMode = true
                         }
-                    Text("iOS \(UIDevice.current.systemVersion) (\(UIDevice.current.buildVersion ?? "unknown"))")
-                        .foregroundStyle(.gray)
-                    Text("\(UIDevice.current.model) (\(Self.machineIdentifier()))")
-                        .foregroundStyle(.gray)
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .background(Color(UIColor.systemGroupedBackground))
                     .listRowInsets(EdgeInsets())
-
+                
                 if sharedModel.developerMode {
                     Section {
                         Toggle(isOn: $injectToLCItelf) {
@@ -932,17 +927,9 @@ struct LCSettingsView: View {
                 else { return }
                 
                 onSideStoreCertificateCallback(certificateData: certData, password: password)
-
+                
             }
         }
-    }
-
-    static func machineIdentifier() -> String {
-        var size = 0
-        guard sysctlbyname("hw.machine", nil, &size, nil, 0) == 0, size > 0 else { return "unknown" }
-        var machine = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("hw.machine", &machine, &size, nil, 0) == 0 else { return "unknown" }
-        return String(cString: machine)
     }
 }
 
