@@ -41,6 +41,7 @@
 - **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`452e5f97`）。
 - **零新增扩展**：复用原版既有的 `LiveProcess.appex` 承载辅助进程，严格保持原版 4 个 `.appex`（共 5 个 App ID），完整保留原始 Bundle ID `com.kdt.livecontainer`，支持从原版或其他版本无损覆盖升级。
 - **内置 SideStore 退出按钮补全**：底部 5 个 dock 标签页根页面（新闻 / 软件源 / 浏览 / 我的应用 / 设置）左上角均提供 `escape` 退出当前程序按钮（轻触反馈 + 防重复触发，点击返回 LiveContainer），与原版「我的应用」按钮位置一致；浏览页原有右上角排序按钮保留。
+- **软件源双端共享**：LiveContainer 主界面「软件源」与内置 SideStore「软件源」共用 App Group 内的同一份文档 `LiveContainer/SharedSources.json`（首次启动自动合并双方已有软件源），任意一端添加或删除软件源，另一端进入软件源页或回到前台即自动同步，无需重复添加；SideStore 内置默认源仍由 SideStore 单独维护，不写入共享文档。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）
 - **Storyboard / XIB 原生编译本地化**：通过 Apple `ibtool --strings-file` + `ibtool --compile` 将 SideStore 全部 8 个 Storyboard / XIB（`Main`、`Settings`、`Authentication`、`Sources`、`InstalledAppsCollectionHeaderView`、`UpdateCollectionViewCell`、`AboutPatreonHeaderView`、`SettingsHeaderFooterView`）原生编译至 `zh-Hans.lproj/`（并将原英文移至 `en.lproj/`），彻底解决底部标签栏（`新闻 / 软件源 / 浏览 / 我的应用 / 设置`）、设置页列表（`名称 / 邮箱 / 账号类型 / 支持团队 / 更换应用图标 / 后台自动刷新 / 刷新时防止息屏 / 允许 Siri 刷新应用...`）等静态界面不生效的问题。

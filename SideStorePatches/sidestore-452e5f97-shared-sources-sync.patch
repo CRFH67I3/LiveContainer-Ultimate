@@ -1,0 +1,414 @@
+diff --git a/AltStore/Managing Apps/AppManager.swift b/AltStore/Managing Apps/AppManager.swift
+--- a/AltStore/Managing Apps/AppManager.swift
++++ b/AltStore/Managing Apps/AppManager.swift
+@@ -220,6 +220,7 @@
+             try context.save()
+         }
+         
++        await SharedSourcesSync.shared.sourceWasAdded()
+         NotificationCenter.default.post(name: AppManager.didAddSourceNotification, object: source)
+     }
+     
+@@ -244,6 +245,7 @@
+             try context.save()
+         }
+         
++        await SharedSourcesSync.shared.sourceWasRemoved(identifier: sourceID)
+         NotificationCenter.default.post(name: AppManager.didRemoveSourceNotification, object: source)
+     }
+     
+diff --git a/AltStore/AppDelegate.swift b/AltStore/AppDelegate.swift
+--- a/AltStore/AppDelegate.swift
++++ b/AltStore/AppDelegate.swift
+@@ -179,6 +179,8 @@
+                 debugLog("Starting DatabaseManager...")
+                 try await DatabaseManager.shared.start()
+                 debugLog("Started DatabaseManager.")
++
++                SharedSourcesSync.shared.importSourcesIfNeeded()
+                 
+                 debugLog("Reconciling any staged drafts started...")
+                 await Self.reconcileSelfReinstallationIfNeeded()
+@@ -244,6 +246,8 @@
+ 
+     func applicationDidBecomeActive(_ application: UIApplication)
+     {
++        SharedSourcesSync.shared.importSourcesIfNeeded()
++
+         // Flush any .ipa import that arrived before the app was active (cold launch).
+         guard let url = self.pendingImportIPAURL else { return }
+         self.pendingImportIPAURL = nil
+diff --git a/AltStore/Sources/SourcesViewController.swift b/AltStore/Sources/SourcesViewController.swift
+--- a/AltStore/Sources/SourcesViewController.swift
++++ b/AltStore/Sources/SourcesViewController.swift
+@@ -120,6 +120,7 @@
+         super.viewDidAppear(animated)
+         
+         self.handleAddSourceDeepLink()
++        SharedSourcesSync.shared.importSourcesIfNeeded()
+     }
+     
+     override func viewSafeAreaInsetsDidChange()
+diff --git a/AltStore/SharedSourcesSync.swift b/AltStore/SharedSourcesSync.swift
+new file mode 100644
+--- /dev/null
++++ b/AltStore/SharedSourcesSync.swift
+@@ -0,0 +1,358 @@
++//
++//  SharedSourcesSync.swift
++//  AltStore
++//
++//  Keeps SideStore's Core Data source list in sync with the shared sources
++//  document that LiveContainer's Sources tab reads and writes.
++//
++
++import Foundation
++import CoreData
++
++final class SharedSourcesSync: @unchecked Sendable
++{
++    static let shared = SharedSourcesSync()
++
++    private static let documentDirectoryName = "LiveContainer"
++    private static let documentFileName = "SharedSources.json"
++
++    private struct Document: Codable
++    {
++        var version: Int?
++        var sideStoreInitialized: Bool?
++        var sources: [String]
++        var removedSources: [String]?
++    }
++
++    private struct SharedEntry
++    {
++        let identifier: String
++        let rawValue: String
++        let url: URL
++    }
++
++    private let queueLock = NSLock()
++    private var pendingTask: Task<Void, Never>?
++
++    private init()
++    {
++    }
++
++    /// Exports SideStore's current source list to the shared document.
++    /// Called after SideStore adds a source.
++    func sourceWasAdded() async
++    {
++        await self.enqueueAndWait { [weak self] in
++            await self?.performAddExport()
++        }
++    }
++
++    /// Removes a deleted source from the shared document.
++    /// Called after SideStore removes a source.
++    func sourceWasRemoved(identifier: String) async
++    {
++        await self.enqueueAndWait { [weak self] in
++            await self?.performRemovalExport(identifier: identifier)
++        }
++    }
++
++    /// Reconciles SideStore's database with the shared document.
++    /// Called on launch, when the app becomes active, and when the Sources tab appears.
++    func importSourcesIfNeeded()
++    {
++        self.enqueue { [weak self] in
++            await self?.performImport()
++        }
++    }
++
++    private func enqueue(_ operation: @escaping @Sendable () async -> Void)
++    {
++        self.queueLock.lock()
++        let previousTask = self.pendingTask
++        let task = Task.detached(priority: .utility) {
++            await previousTask?.value
++            await operation()
++        }
++        self.pendingTask = task
++        self.queueLock.unlock()
++    }
++
++    private func enqueueAndWait(_ operation: @escaping @Sendable () async -> Void) async
++    {
++        self.queueLock.lock()
++        let previousTask = self.pendingTask
++        let task = Task.detached(priority: .utility) {
++            await previousTask?.value
++            await operation()
++        }
++        self.pendingTask = task
++        self.queueLock.unlock()
++
++        await task.value
++    }
++
++    // MARK: - Shared document
++
++    private var documentURL: URL?
++    {
++        guard let sharedDirectory = FileManager.default.altstoreSharedDirectory else {
++            return nil
++        }
++
++        return sharedDirectory
++            .appendingPathComponent(Self.documentDirectoryName, isDirectory: true)
++            .appendingPathComponent(Self.documentFileName)
++    }
++
++    private func readDocument(at url: URL) -> Document?
++    {
++        guard let data = try? Data(contentsOf: url) else {
++            return nil
++        }
++
++        return try? JSONDecoder().decode(Document.self, from: data)
++    }
++
++    private func writeDocument(_ document: Document, to url: URL)
++    {
++        do
++        {
++            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
++            let data = try JSONEncoder().encode(document)
++            try data.write(to: url, options: .atomic)
++        }
++        catch
++        {
++            debugLog("[SharedSourcesSync] Failed to write shared sources document: \(error)")
++        }
++    }
++
++    private static func parseSourceURL(_ rawValue: String) -> URL?
++    {
++        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmed.isEmpty else { return nil }
++
++        if let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(), (scheme == "http" || scheme == "https"), url.host != nil
++        {
++            return url
++        }
++
++        if let url = URL(string: "https://\(trimmed)"), url.host != nil
++        {
++            return url
++        }
++
++        return nil
++    }
++
++    private static func sourceIdentifier(for url: URL) -> String?
++    {
++        return try? Source.sourceID(from: url)
++    }
++
++    private static func databaseEntries(in context: NSManagedObjectContext) -> [(identifier: String, rawValue: String)]
++    {
++        let sources = Source.all(in: context)
++        return sources.compactMap { source -> (identifier: String, rawValue: String)? in
++            guard source.identifier != Source.altStoreIdentifier else { return nil }
++            return (identifier: source.identifier, rawValue: source.sourceURL.absoluteString)
++        }
++    }
++
++    private static func mergedSources(existingSources: [String], databaseEntries: [(identifier: String, rawValue: String)]) -> [String]
++    {
++        var mergedSources: [String] = []
++        var mergedIdentifiers = Set<String>()
++
++        for rawValue in existingSources
++        {
++            if let parsedURL = parseSourceURL(rawValue)
++            {
++                guard let identifier = sourceIdentifier(for: parsedURL), mergedIdentifiers.insert(identifier).inserted else { continue }
++                mergedSources.append(rawValue)
++            }
++            else if !mergedSources.contains(rawValue)
++            {
++                // Preserve entries SideStore does not manage, such as LiveContainer local file sources.
++                mergedSources.append(rawValue)
++            }
++        }
++
++        for entry in databaseEntries where mergedIdentifiers.insert(entry.identifier).inserted
++        {
++            mergedSources.append(entry.rawValue)
++        }
++
++        return mergedSources
++    }
++
++    private static func activeTombstones(in document: Document?, databaseEntries: [(identifier: String, rawValue: String)]) -> [String]?
++    {
++        let databaseIdentifiers = Set(databaseEntries.map { $0.identifier })
++        let remaining = (document?.removedSources ?? []).filter { !databaseIdentifiers.contains($0) }
++        return remaining.isEmpty ? nil : remaining
++    }
++
++    // MARK: - SideStore -> Shared document
++
++    private func performAddExport() async
++    {
++        guard DatabaseManager.shared.isStarted, let url = self.documentURL else { return }
++
++        let existingDocument = self.readDocument(at: url)
++        let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
++        let entries = context.performAndWait { Self.databaseEntries(in: context) }
++
++        let sources = Self.mergedSources(existingSources: existingDocument?.sources ?? [], databaseEntries: entries)
++        let document = Document(version: 1,
++                                sideStoreInitialized: true,
++                                sources: sources,
++                                removedSources: Self.activeTombstones(in: existingDocument, databaseEntries: entries))
++        self.writeDocument(document, to: url)
++    }
++
++    private func performRemovalExport(identifier: String) async
++    {
++        guard DatabaseManager.shared.isStarted, let url = self.documentURL else { return }
++
++        let existingDocument = self.readDocument(at: url)
++        let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
++        let entries = context.performAndWait { Self.databaseEntries(in: context) }
++
++        let remainingSources = (existingDocument?.sources ?? []).filter { rawValue in
++            guard let parsedURL = Self.parseSourceURL(rawValue), let sourceIdentifier = Self.sourceIdentifier(for: parsedURL) else { return true }
++            return sourceIdentifier != identifier
++        }
++
++        let sources = Self.mergedSources(existingSources: remainingSources, databaseEntries: entries)
++        let document = Document(version: 1,
++                                sideStoreInitialized: true,
++                                sources: sources,
++                                removedSources: Self.activeTombstones(in: existingDocument, databaseEntries: entries))
++        self.writeDocument(document, to: url)
++    }
++
++    // MARK: - Shared document -> SideStore
++
++    private func performImport() async
++    {
++        guard DatabaseManager.shared.isStarted, let url = self.documentURL else { return }
++
++        guard var document = self.readDocument(at: url) else
++        {
++            await self.createDocumentFromDatabase(at: url)
++            return
++        }
++
++        var entries: [SharedEntry] = []
++        var sharedIdentifiers = Set<String>()
++        var preservedSources: [String] = []
++
++        for rawValue in document.sources
++        {
++            guard let parsedURL = Self.parseSourceURL(rawValue), let identifier = Self.sourceIdentifier(for: parsedURL) else
++            {
++                preservedSources.append(rawValue)
++                continue
++            }
++
++            guard sharedIdentifiers.insert(identifier).inserted else { continue }
++            entries.append(SharedEntry(identifier: identifier, rawValue: rawValue, url: parsedURL))
++        }
++
++        let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
++        var existingSources: [(identifier: String, sourceURL: URL)] = context.performAndWait {
++            let sources: [(identifier: String, sourceURL: URL)] = Source.all(in: context).map { (identifier: $0.identifier, sourceURL: $0.sourceURL) }
++            return sources
++        }
++
++        // Apply removals requested by LiveContainer before merging anything back into the document.
++        let pendingRemovals = Set(document.removedSources ?? [])
++        var appliedRemovals = pendingRemovals.isEmpty
++
++        if !pendingRemovals.isEmpty
++        {
++            do
++            {
++                try context.performAndWait {
++                    let removedIdentifiers = pendingRemovals
++                    let sourcesToRemove = Source.all(in: context).filter { source in
++                        source.identifier != Source.altStoreIdentifier && removedIdentifiers.contains(source.identifier)
++                    }
++                    for source in sourcesToRemove
++                    {
++                        context.delete(source)
++                    }
++
++                    if context.hasChanges
++                    {
++                        try context.save()
++                    }
++                }
++
++                appliedRemovals = true
++                entries.removeAll { pendingRemovals.contains($0.identifier) }
++                existingSources.removeAll { pendingRemovals.contains($0.identifier) }
++                debugLog("[SharedSourcesSync] Applied shared source removals: \(pendingRemovals)")
++            }
++            catch
++            {
++                debugLog("[SharedSourcesSync] Failed to apply shared source removals: \(error)")
++            }
++        }
++
++        let existingIdentifiers = Set(existingSources.map { $0.identifier })
++
++        // Keep SideStore-only sources in the document: on first sync this migrates sources added
++        // before the feature shipped, and later it recovers sources whose export did not complete.
++        for source in existingSources where source.identifier != Source.altStoreIdentifier && !sharedIdentifiers.contains(source.identifier)
++        {
++            sharedIdentifiers.insert(source.identifier)
++            entries.append(SharedEntry(identifier: source.identifier, rawValue: source.sourceURL.absoluteString, url: source.sourceURL))
++        }
++
++        // Keep the document authoritative, with LiveContainer-only local entries preserved.
++        document.version = 1
++        document.sideStoreInitialized = true
++        document.sources = entries.map { $0.rawValue } + preservedSources
++        document.removedSources = appliedRemovals ? nil : Array(pendingRemovals)
++        self.writeDocument(document, to: url)
++
++        // Sources added from LiveContainer are fetched and saved here.
++        for entry in entries where !existingIdentifiers.contains(entry.identifier) && entry.identifier != Source.altStoreIdentifier
++        {
++            do
++            {
++                _ = try await AppManager.shared.fetchSource(sourceURL: entry.url, managedObjectContext: context)
++                try context.performAndWait {
++                    if context.hasChanges
++                    {
++                        try context.save()
++                    }
++                }
++                debugLog("[SharedSourcesSync] Imported shared source: \(entry.rawValue)")
++            }
++            catch
++            {
++                debugLog("[SharedSourcesSync] Failed to import shared source \(entry.rawValue): \(error)")
++                context.performAndWait {
++                    context.rollback()
++                }
++            }
++        }
++    }
++
++    private func createDocumentFromDatabase(at url: URL) async
++    {
++        let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
++        let sourceURLs = context.performAndWait {
++            Self.databaseEntries(in: context).map { $0.rawValue }
++        }
++
++        let document = Document(version: 1,
++                                sideStoreInitialized: true,
++                                sources: sourceURLs,
++                                removedSources: nil)
++        self.writeDocument(document, to: url)
++    }
++}

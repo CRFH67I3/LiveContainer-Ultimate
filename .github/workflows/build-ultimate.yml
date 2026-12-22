@@ -256,6 +256,7 @@ jobs:
           - **内置 StikDebug 3.4.0 返回键修复**：
             - 恢复像 SideStore 一致的左上角导航栏 `escape` 返回按钮，避开与 StikDebug 原有左上角按钮重叠导致的同触闪退。
           - **内置 SideStore dock 退出按钮**：新闻 / 软件源 / 浏览 / 我的应用 / 设置 5 个 dock 根页面左上角统一提供 `escape` 退出当前程序按钮（浏览页保留原有右上角排序按钮）。
+          - **软件源双端共享**：LiveContainer「软件源」与内置 SideStore「软件源」共用同一份 App Group 文档（`LiveContainer/SharedSources.json`），任一端添加/删除自动同步，首次启动自动合并双方已有软件源，避免重复添加。
           EOF
           gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" \

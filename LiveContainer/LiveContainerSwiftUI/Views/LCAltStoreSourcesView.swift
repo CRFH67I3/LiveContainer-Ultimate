@@ -158,11 +158,41 @@ final class AltStoreSourcesViewModel: ObservableObject {
     private var hasLoadedSources = false
     
     func loadSourcesIfNeeded() {
-        guard !hasLoadedSources else { return }
+        if hasLoadedSources {
+            reloadFromSharedDocument()
+            return
+        }
         hasLoadedSources = true
         loadStoredSources()
         Task {
             await refreshAllSources()
+        }
+    }
+
+    private func reloadFromSharedDocument() {
+        var previousSources: [String: SourceItem] = [:]
+        for source in sources {
+            previousSources[SharedSourcesDocument.identifier(for: source.url)] = source
+        }
+
+        loadStoredSources()
+
+        var urlsToRefresh: [URL] = []
+        for index in sources.indices {
+            let identifier = SharedSourcesDocument.identifier(for: sources[index].url)
+            if let previousSource = previousSources[identifier] {
+                sources[index].source = previousSource.source
+                sources[index].error = previousSource.error
+            }
+            if sources[index].source == nil {
+                urlsToRefresh.append(sources[index].url)
+            }
+        }
+
+        for url in urlsToRefresh {
+            Task {
+                await refreshSource(url: url)
+            }
         }
     }
     
@@ -171,7 +201,8 @@ final class AltStoreSourcesViewModel: ObservableObject {
             return "lc.sources.error.invalidUrl".loc
         }
         
-        if sources.contains(where: { $0.url == normalizedURL }) {
+        let normalizedIdentifier = SharedSourcesDocument.identifier(for: normalizedURL)
+        if sources.contains(where: { SharedSourcesDocument.identifier(for: $0.url) == normalizedIdentifier }) {
             return "lc.sources.error.duplicate".loc
         }
         
@@ -182,8 +213,9 @@ final class AltStoreSourcesViewModel: ObservableObject {
     }
     
     func removeSource(_ item: SourceItem) {
+        let removedIdentifier = SharedSourcesDocument.identifier(for: item.url)
         sources.removeAll { $0.id == item.id }
-        persistSources()
+        persistSources(removedIdentifier: removedIdentifier)
         removeCache(for: item.url)
     }
     
@@ -230,10 +262,28 @@ final class AltStoreSourcesViewModel: ObservableObject {
     }
     
     private func loadStoredSources() {
-        let defaults = UserDefaults.standard
-        let stored = defaults.array(forKey: defaultsKey) as? [String] ?? []
-        let urls = stored.compactMap { URL(string: $0) }
-        self.sources = urls.map { SourceItem(url: $0, isLoading: false) }
+        let storedSources: [String]
+        if let document = SharedSourcesDocument.read() {
+            storedSources = document.sources
+        } else {
+            // Migrate the legacy list into the shared document the first time it is available.
+            let legacySources = UserDefaults.standard.array(forKey: defaultsKey) as? [String] ?? []
+            storedSources = legacySources
+            if !legacySources.isEmpty, SharedSourcesDocument.write(sources: legacySources) {
+                UserDefaults.standard.removeObject(forKey: defaultsKey)
+            }
+        }
+
+        var seenIdentifiers = Set<String>()
+        var loadedSources: [SourceItem] = []
+        for rawValue in storedSources {
+            guard let url = normalizeSourceURL(from: rawValue) else { continue }
+            let identifier = SharedSourcesDocument.identifier(for: url)
+            guard seenIdentifiers.insert(identifier).inserted else { continue }
+            loadedSources.append(SourceItem(url: url, isLoading: false))
+        }
+        self.sources = loadedSources
+
         for index in sources.indices {
             let url = sources[index].url
             if let data = cachedData(for: url),
@@ -241,11 +291,25 @@ final class AltStoreSourcesViewModel: ObservableObject {
                 sources[index].source = cachedSource
             }
         }
+
+        if loadedSources.count != storedSources.count {
+            persistSources()
+        }
     }
-    
-    private func persistSources() {
-        let urls = sources.map { $0.url.absoluteString }
-        UserDefaults.standard.set(urls, forKey: defaultsKey)
+
+    private func persistSources(removedIdentifier: String? = nil) {
+        var seenIdentifiers = Set<String>()
+        var urls: [String] = []
+        for source in sources {
+            let identifier = SharedSourcesDocument.identifier(for: source.url)
+            guard seenIdentifiers.insert(identifier).inserted else { continue }
+            urls.append(source.url.absoluteString)
+        }
+
+        if !SharedSourcesDocument.write(sources: urls, activeIdentifiers: seenIdentifiers, removedIdentifier: removedIdentifier) {
+            // Keep source management usable if the shared app-group container is unavailable.
+            UserDefaults.standard.set(urls, forKey: defaultsKey)
+        }
     }
     
     private func normalizeSourceURL(from rawValue: String) -> URL? {
@@ -263,6 +327,79 @@ final class AltStoreSourcesViewModel: ObservableObject {
             return httpsURL
         }
         return nil
+    }
+}
+
+private struct SharedSourcesDocument {
+    struct Document: Codable {
+        var version: Int?
+        var sideStoreInitialized: Bool?
+        var sources: [String]
+        var removedSources: [String]?
+    }
+
+    static var fileURL: URL? {
+        LCSharedUtils.appGroupPath()?
+            .appendingPathComponent("LiveContainer", isDirectory: true)
+            .appendingPathComponent("SharedSources.json")
+    }
+
+    static func read() -> Document? {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return nil }
+        return try? JSONDecoder().decode(Document.self, from: data)
+    }
+
+    @discardableResult
+    static func write(sources: [String], activeIdentifiers: Set<String> = [], removedIdentifier: String? = nil) -> Bool {
+        guard let fileURL else { return false }
+        let existing = read()
+        var removedSources = (existing?.removedSources ?? []).filter { !activeIdentifiers.contains($0) }
+        if let removedIdentifier, !activeIdentifiers.contains(removedIdentifier), !removedSources.contains(removedIdentifier) {
+            removedSources.append(removedIdentifier)
+        }
+        let document = Document(version: 1,
+                                sideStoreInitialized: existing?.sideStoreInitialized,
+                                sources: sources,
+                                removedSources: removedSources.isEmpty ? nil : removedSources)
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(document)
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    // Matches SideStore's Source.sourceID(from:) normalization so both sides agree on duplicates.
+    static func identifier(for url: URL) -> String {
+        if url.isFileURL {
+            return url.standardizedFileURL.path.lowercased()
+        }
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
+            return url.absoluteString.lowercased()
+        }
+        if components.scheme == nil, components.host == nil,
+           let updatedComponents = URLComponents(string: "https://" + url.absoluteString) {
+            components = updatedComponents
+        }
+        guard let host = components.host else {
+            return url.absoluteString.lowercased()
+        }
+        var identifier = host
+        if let port = components.port, port != 80, port != 443 {
+            identifier += ":" + String(port)
+        }
+        let path = components.path.replacingOccurrences(of: "//", with: "/")
+        identifier += path
+        identifier = identifier.lowercased()
+        if identifier.hasSuffix("/") {
+            identifier.removeLast()
+        }
+        if identifier.hasPrefix("www.") {
+            identifier.removeFirst(4)
+        }
+        return identifier
     }
 }
 
@@ -492,6 +629,7 @@ struct LCSourcesView: View {
     @State private var isManagingSources = false
     
     @EnvironmentObject private var sharedModel : SharedModel
+    @Environment(\.scenePhase) private var scenePhase
     
     @State private var isViewAppeared = false
     
@@ -632,6 +770,11 @@ struct LCSourcesView: View {
         .onChange(of: viewModel.sources) { newSources in
             let newSet = Set(newSources.map { $0.id })
             expandedSources = expandedSources.intersection(newSet)
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active, sharedModel.selectedTab == .sources {
+                viewModel.loadSourcesIfNeeded()
+            }
         }
         .onChange(of: sharedModel.deepLink) { link in
             guard sharedModel.selectedTab == .sources, let link else { return }
