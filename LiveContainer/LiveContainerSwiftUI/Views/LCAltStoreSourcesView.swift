@@ -262,12 +262,41 @@ final class AltStoreSourcesViewModel: ObservableObject {
     }
     
     private func loadStoredSources() {
-        let storedSources: [String]
+        let legacySources = UserDefaults.standard.array(forKey: defaultsKey) as? [String] ?? []
+        var storedSources: [String]
+
         if let document = SharedSourcesDocument.read() {
             storedSources = document.sources
+
+            // Merge legacy entries that predate the shared document. The document may have been
+            // created by SideStore first, in which case LiveContainer's old list still matters.
+            var knownIdentifiers = Set<String>()
+            for rawValue in storedSources {
+                guard let url = normalizeSourceURL(from: rawValue) else { continue }
+                knownIdentifiers.insert(SharedSourcesDocument.identifier(for: url))
+            }
+
+            var didMergeLegacySources = false
+            for rawValue in legacySources {
+                guard let url = normalizeSourceURL(from: rawValue) else { continue }
+                if knownIdentifiers.insert(SharedSourcesDocument.identifier(for: url)).inserted {
+                    storedSources.append(rawValue)
+                    didMergeLegacySources = true
+                }
+            }
+
+            if !legacySources.isEmpty {
+                if didMergeLegacySources {
+                    if SharedSourcesDocument.write(sources: storedSources) {
+                        UserDefaults.standard.removeObject(forKey: defaultsKey)
+                    }
+                } else {
+                    // Legacy entries are already in the shared document; drop the stale copy.
+                    UserDefaults.standard.removeObject(forKey: defaultsKey)
+                }
+            }
         } else {
             // Migrate the legacy list into the shared document the first time it is available.
-            let legacySources = UserDefaults.standard.array(forKey: defaultsKey) as? [String] ?? []
             storedSources = legacySources
             if !legacySources.isEmpty, SharedSourcesDocument.write(sources: legacySources) {
                 UserDefaults.standard.removeObject(forKey: defaultsKey)

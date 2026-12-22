@@ -27,7 +27,7 @@
 
 | 版本 | 文件大小 | 定位与适用场景 | 直接下载 |
 | :--- | :---: | :--- | :---: |
-| **Ultimate 主力版（纯净三合一）** | `~78 MB` | **原版界面全功能主力版**：LiveContainer 3.8.16（原生 `Security.framework` 签名 + 设置页「后台保活」+ 21 种语言统一本地化）+ 完整原生 `ibtool` 编译 21 语种 SideStore 0.7.0 (`452e5f97`) + 完整内置 StikDebug 3.4.0（含 429 条补丁翻译 & `Clash Mi`/`sing-box` 回环适配）& 无头 StikJIT 2.0.1（含内置离线 DDI） + 代理回环优先 / 一键无损覆写配置 / LocalDevVPN 兜底 + 一键刷新 SideStore + 本机无线自配对 + 游戏模式 + 三项内存权限保留 | [下载 Ultimate.ipa](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/LiveContainer-SideStore-3.8.16-Ultimate.ipa) |
+| **Ultimate 主力版（纯净三合一）** | `~78 MB` | **原版界面全功能主力版**：LiveContainer 3.8.16（原生 `Security.framework` 签名 + 设置页「后台保活」+ 21 种语言统一本地化）+ 完整原生 `ibtool` 编译 21 语种 SideStore 0.7.0 (`452e5f97`) + 完整内置 StikDebug 3.4.0（含 429 条补丁翻译 & `Clash Mi`/`sing-box` 回环适配）& 无头 StikJIT 2.0.1（含内置离线 DDI） + 代理回环优先 / 一键无损覆写配置 / LocalDevVPN 兜底 + 一键刷新 SideStore + 软件源双端共享 + 本机无线自配对 + 游戏模式 + 三项内存权限保留 | [下载 Ultimate.ipa](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/LiveContainer-SideStore-3.8.16-Ultimate.ipa) |
 | **SHA-256 校验清单** | `~200 B` | 正式版 IPA 的 SHA-256 完整性校验文件 | [下载 SHA256SUMS.txt](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/SHA256SUMS.txt) |
 
 > 注：原 `Ultimate-ThemeMod`（内置主题 + Mod 零闪烁版）已移除，不再随本仓库构建与发布；如需美化主题、Mod 工坊或应用内悬浮切换器，可自行将对应 `.dylib` 放入 `Tweaks/` 目录按传统方式加载。
@@ -41,7 +41,10 @@
 - **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`452e5f97`）。
 - **零新增扩展**：复用原版既有的 `LiveProcess.appex` 承载辅助进程，严格保持原版 4 个 `.appex`（共 5 个 App ID），完整保留原始 Bundle ID `com.kdt.livecontainer`，支持从原版或其他版本无损覆盖升级。
 - **内置 SideStore 退出按钮补全**：底部 5 个 dock 标签页根页面（新闻 / 软件源 / 浏览 / 我的应用 / 设置）左上角均提供 `escape` 退出当前程序按钮（轻触反馈 + 防重复触发，点击返回 LiveContainer），与原版「我的应用」按钮位置一致；浏览页原有右上角排序按钮保留。
-- **软件源双端共享**：LiveContainer 主界面「软件源」与内置 SideStore「软件源」共用 App Group 内的同一份文档 `LiveContainer/SharedSources.json`（首次启动自动合并双方已有软件源），任意一端添加或删除软件源，另一端进入软件源页或回到前台即自动同步，无需重复添加；SideStore 内置默认源仍由 SideStore 单独维护，不写入共享文档。
+- **软件源双端共享**：LiveContainer 主界面「软件源」与内置 SideStore「软件源」共用 App Group 内的同一份文档 `LiveContainer/SharedSources.json`，无需在两处重复添加。
+  - 首次升级会自动把 LiveContainer 旧版 `UserDefaults` 中的软件源迁移到共享文档，并与 SideStore 已有软件源合并；SideStore 内置默认源不写入共享文档，仍由 SideStore 单独维护。
+  - 任意一端添加或删除软件源后，另一端在启动、回到前台或进入「软件源」页时会自动对齐；删除操作带 tombstone 标记，避免另一端把刚删除的源重新加回来。
+  - 双端共用同一套 URL 归一化规则判断重复（忽略协议、`www.` 前缀、末尾 `/` 与默认端口差异），`http/https` 与本地文件源均可正常保留。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）
 - **Storyboard / XIB 原生编译本地化**：通过 Apple `ibtool --strings-file` + `ibtool --compile` 将 SideStore 全部 8 个 Storyboard / XIB（`Main`、`Settings`、`Authentication`、`Sources`、`InstalledAppsCollectionHeaderView`、`UpdateCollectionViewCell`、`AboutPatreonHeaderView`、`SettingsHeaderFooterView`）原生编译至 `zh-Hans.lproj/`（并将原英文移至 `en.lproj/`），彻底解决底部标签栏（`新闻 / 软件源 / 浏览 / 我的应用 / 设置`）、设置页列表（`名称 / 邮箱 / 账号类型 / 支持团队 / 更换应用图标 / 后台自动刷新 / 刷新时防止息屏 / 允许 Siri 刷新应用...`）等静态界面不生效的问题。
@@ -86,6 +89,9 @@
 3. **首次配置**：
    - 确保系统 **设置 → 隐私与安全性 → 开发者模式** 已开启。
    - 打开 LiveContainer → **设置 → 性能与 JIT 中心**：可一键导入对应代理软件的本地回环无损覆写（或使用 LocalDevVPN 兜底）、同步/生成配对文件，并点击「一键检测回环并刷新 SideStore」。
+4. **软件源无需重复添加**：
+   - LiveContainer「软件源」与内置 SideStore「软件源」会自动共用同一份列表；首次启动会合并两端已有软件源。
+   - 若刚在另一端添加/删除后没有立即看到变化，回到该端「软件源」页或从后台切回前台即可触发同步；仍不一致时可结束并重开内置 SideStore。
 
 ---
 
