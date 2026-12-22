@@ -79,18 +79,6 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     navigationItem.leftBarButtonItems = [items arrayByAddingObject:[self returnToLiveContainerBarButtonItem]];
 }
 
-+ (void)addReturnToLiveContainerRightButtonToNavigationItem:(UINavigationItem *)navigationItem {
-    NSString *identifier = @"LCReturnToLiveContainer";
-    NSArray<UIBarButtonItem *> *items = navigationItem.rightBarButtonItems ?: @[];
-    for (UIBarButtonItem *item in items) {
-        if ([item.accessibilityIdentifier isEqualToString:identifier]) {
-            return;
-        }
-    }
-    // rightBarButtonItems[0] is the trailing-most (top-right) item; keep existing items (e.g. Browse sort button).
-    navigationItem.rightBarButtonItems = [@[[self returnToLiveContainerBarButtonItem]] arrayByAddingObjectsFromArray:items];
-}
-
 + (void)returnToLiveContainer:(UIBarButtonItem *)sender {
     static BOOL returning = NO;
     if (returning) {

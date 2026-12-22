@@ -1,15 +1,15 @@
-diff --git a/AltStore/Browse/BrowseViewController.swift b/AltStore/Browse/BrowseViewController.swift
---- a/AltStore/Browse/BrowseViewController.swift
-+++ b/AltStore/Browse/BrowseViewController.swift
-@@ -11,6 +11,8 @@
- import CoreData
- @preconcurrency import Nuke
+diff --git a/AltStore/Browse/FeaturedViewController.swift b/AltStore/Browse/FeaturedViewController.swift
+--- a/AltStore/Browse/FeaturedViewController.swift
++++ b/AltStore/Browse/FeaturedViewController.swift
+@@ -52,6 +52,8 @@
+     }
+ }
  
 +// @livecontainer
-+@objc(BrowseViewController)
- class BrowseViewController: UICollectionViewController
++@objc(FeaturedViewController)
+ class FeaturedViewController: UICollectionViewController
  {
-     // Nil == Show apps from all sources.
+     private lazy var dataSource = self.makeDataSource()
 diff --git a/AltStore/News/NewsViewController.swift b/AltStore/News/NewsViewController.swift
 --- a/AltStore/News/NewsViewController.swift
 +++ b/AltStore/News/NewsViewController.swift

@@ -101,14 +101,14 @@ void SideStoreMyAppsViewController_hook_viewDidload(UICollectionViewController* 
 
 
 
-// Top-right return-to-LiveContainer button for the other 4 dock root pages (News, Sources, Browse, Settings).
-// My Apps keeps its existing top-left escape button, so it is intentionally not listed here.
-static void SideStoreTabRoot_hook_addRightReturnButton(UIViewController *self) {
+// Top-left return-to-LiveContainer button for the other 4 dock root pages
+// (News, Sources, Browse=Featured, Settings), matching the original My Apps button.
+static void SideStoreTabRoot_hook_addReturnButton(UIViewController *self) {
     UINavigationController *nav = self.navigationController;
     if (nav && nav.viewControllers.firstObject != self) {
         return;
     }
-    [LCSharedUtils addReturnToLiveContainerRightButtonToNavigationItem:self.navigationItem];
+    [LCSharedUtils addReturnToLiveContainerButtonToNavigationItem:self.navigationItem];
 }
 
 #define LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(ClassName) \
@@ -116,7 +116,7 @@ static void (*SideStore##ClassName##_orig_viewDidLoad)(UIViewController *self, S
 static void SideStore##ClassName##_hook_viewDidLoad(UIViewController *self, SEL cmd) { \
     if (!SideStore##ClassName##_orig_viewDidLoad) return; \
     SideStore##ClassName##_orig_viewDidLoad(self, cmd); \
-    SideStoreTabRoot_hook_addRightReturnButton(self); \
+    SideStoreTabRoot_hook_addReturnButton(self); \
 }
 
 // Only hook viewDidLoad implementations owned by the target class itself; skipping inherited
@@ -134,7 +134,7 @@ static void SideStore##ClassName##_hook_viewDidLoad(UIViewController *self, SEL 
 
 LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(NewsViewController)
 LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(SourcesViewController)
-LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(BrowseViewController)
+LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(FeaturedViewController)
 LC_DEFINE_SIDESTORE_TAB_RETURN_HOOK(SettingsViewController)
 
 void installSideStoreHooks(void) {
@@ -155,10 +155,10 @@ void installSideStoreHooks(void) {
         SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
         method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
 
-        // add escape button (top-right) on News / Sources / Browse / Settings
+        // add escape button (top-left) on News / Sources / Browse(Featured) / Settings
         LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(NewsViewController);
         LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(SourcesViewController);
-        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(BrowseViewController);
+        LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(FeaturedViewController);
         LC_INSTALL_SIDESTORE_TAB_RETURN_HOOK(SettingsViewController);
     }
     
