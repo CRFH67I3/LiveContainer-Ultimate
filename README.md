@@ -23,7 +23,7 @@
 
 ## 立即下载（Downloads）
 
-前往 [**Releases 页面**](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest) 或直接点击下方链接下载（均由 GitHub Actions `Xcode 27.2 / iOS 27.2 SDK` 源码编译并通过二进制与结构自动化取证校验）：
+前往 [**Releases 页面**](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest) 或直接点击下方链接下载（均由 GitHub Actions `macos-26` 托管运行器 + `Xcode 26.6 / iOS 26.5 SDK` 源码编译并通过二进制与结构自动化取证校验）：
 
 | 版本 | 文件大小 | 定位与适用场景 | 直接下载 |
 | :--- | :---: | :--- | :---: |
