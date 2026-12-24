@@ -231,8 +231,8 @@ final class AltStoreSourcesViewModel: ObservableObject {
     @Published var isRefreshingAll = false
     private let defaultsKey = "LCAltStoreSourceURLs"
 
-    private let cacheDirectoryName = "AltStoreSourceCache"
     private var hasLoadedSources = false
+    private var preparingURLs: Set<URL> = []
     
     func loadSourcesIfNeeded() {
         if hasLoadedSources {
@@ -242,7 +242,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
         hasLoadedSources = true
         loadStoredSources()
         Task {
-            await refreshAllSources()
+            await prepareSources(sources.map { $0.url })
         }
     }
 
@@ -254,7 +254,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
 
         loadStoredSources()
 
-        var urlsToRefresh: [URL] = []
+        var urlsNeedingContent: [URL] = []
         for index in sources.indices {
             let identifier = SharedSourcesDocument.identifier(for: sources[index].url)
             if let previousSource = previousSources[identifier] {
@@ -262,15 +262,52 @@ final class AltStoreSourcesViewModel: ObservableObject {
                 sources[index].error = previousSource.error
             }
             if sources[index].source == nil {
-                urlsToRefresh.append(sources[index].url)
+                urlsNeedingContent.append(sources[index].url)
             }
         }
 
-        for url in urlsToRefresh {
+        if !urlsNeedingContent.isEmpty {
             Task {
-                await refreshSource(url: url)
+                await prepareSources(urlsNeedingContent)
             }
         }
+    }
+
+    // Cached payloads are read and decoded off the main actor so that entering the Sources tab
+    // stays responsive even for large community sources (several megabytes, tens of thousands of
+    // entries). Cached content is shown first; the network refresh follows one source at a time.
+    private func prepareSources(_ urls: [URL]) async {
+        // `onAppear` and `onChange(selectedTab)` can both trigger a load for the same source;
+        // claim URLs so one payload is never decoded or downloaded twice in parallel.
+        var claimed: [URL] = []
+        for url in urls where !preparingURLs.contains(url) {
+            preparingURLs.insert(url)
+            claimed.append(url)
+        }
+        defer { preparingURLs.subtract(Set(claimed)) }
+        for url in claimed {
+            let hasContent = sources.first(where: { $0.url == url })?.source != nil
+            if !hasContent {
+                await hydrateCachedSource(url: url)
+            }
+            await refreshSource(url: url)
+        }
+    }
+
+    private func hydrateCachedSource(url: URL) async {
+        guard let index = sources.firstIndex(where: { $0.url == url }), sources[index].source == nil else {
+            return
+        }
+        guard let data = await AltStoreSourceCache.cachedData(for: url), !data.isEmpty else {
+            return
+        }
+        guard let cachedSource = try? await AltStoreSourceLoader.decodeOffMain(data: data, baseURL: url) else {
+            return
+        }
+        guard let sourceIndex = sources.firstIndex(where: { $0.url == url }), sources[sourceIndex].source == nil else {
+            return
+        }
+        sources[sourceIndex].source = cachedSource
     }
     
     func addSource(from rawValue: String) async -> String? {
@@ -293,7 +330,9 @@ final class AltStoreSourcesViewModel: ObservableObject {
         let removedIdentifier = SharedSourcesDocument.identifier(for: item.url)
         sources.removeAll { $0.id == item.id }
         persistSources(removedIdentifier: removedIdentifier)
-        removeCache(for: item.url)
+        Task {
+            await AltStoreSourceCache.removeCache(for: item.url)
+        }
     }
     
     func refreshSource(_ item: SourceItem) async {
@@ -317,7 +356,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
         }
         sources[index].isLoading = true
         sources[index].error = nil
-        let previousData = cachedData(for: url)
+        let previousData = await AltStoreSourceCache.cachedData(for: url)
         do {
             let (source, data) = try await AltStoreSourceLoader.load(from: url)
             guard let sourceIndex = sources.firstIndex(where: { $0.url == url }) else {
@@ -329,7 +368,7 @@ final class AltStoreSourcesViewModel: ObservableObject {
             }
             sources[sourceIndex].source = source
             sources[sourceIndex].isLoading = false
-            storeCache(data, for: url)
+            await AltStoreSourceCache.storeCache(data, for: url)
         } catch {
             if let sourceIndex = sources.firstIndex(where: { $0.url == url }) {
                 sources[sourceIndex].error = error.localizedDescription
@@ -390,13 +429,8 @@ final class AltStoreSourcesViewModel: ObservableObject {
         }
         self.sources = loadedSources
 
-        for index in sources.indices {
-            let url = sources[index].url
-            if let data = cachedData(for: url),
-               let cachedSource = try? AltStoreSourceLoader.decode(from: data, baseURL: url) {
-                sources[index].source = cachedSource
-            }
-        }
+        // Cached payloads are deliberately not decoded here: this runs synchronously on the main
+        // actor whenever the Sources tab appears. `prepareSources` hydrates them in the background.
 
         if loadedSources.count != storedSources.count {
             persistSources()
@@ -509,28 +543,47 @@ private struct SharedSourcesDocument {
     }
 }
 
-private extension AltStoreSourcesViewModel {
-    func cachedData(for url: URL) -> Data? {
-        guard let fileURL = cacheFileURL(for: url) else { return nil }
-        return try? Data(contentsOf: fileURL)
+// File-system access and decoding for the on-disk source cache. Everything here runs off the main
+// actor: a payload can be several megabytes, and reading/decoding it on the main thread is what
+// made opening the Sources tab stall for seconds.
+enum AltStoreSourceCache {
+    private static let cacheDirectoryName = "AltStoreSourceCache"
+
+    static func cachedData(for url: URL) async -> Data? {
+        await Task.detached(priority: .utility) {
+            guard let fileURL = cacheFileURL(for: url) else { return nil }
+            return try? Data(contentsOf: fileURL)
+        }.value
     }
-    
-    func storeCache(_ data: Data, for url: URL) {
-        guard let fileURL = cacheFileURL(for: url) else { return }
-        do {
-            try data.write(to: fileURL, options: .atomic)
-        } catch {
-            // Ignore cache write errors
-        }
+
+    static func storeCache(_ data: Data, for url: URL) async {
+        await Task.detached(priority: .utility) {
+            guard let fileURL = cacheFileURL(for: url) else { return }
+            do {
+                try data.write(to: fileURL, options: .atomic)
+            } catch {
+                // Ignore cache write errors
+            }
+        }.value
     }
-    
-    func cacheFileURL(for url: URL) -> URL? {
+
+    static func removeCache(for url: URL) async {
+        await Task.detached(priority: .utility) {
+            guard let fileURL = cacheFileURL(for: url) else { return }
+            do {
+                try FileManager.default.removeItem(at: fileURL)
+            } catch {
+                // Ignore cache removal errors
+            }
+        }.value
+    }
+
+    private static func cacheFileURL(for url: URL) -> URL? {
         guard let directory = ensureCacheDirectory() else { return nil }
-        let fileName = cacheFileName(for: url)
-        return directory.appendingPathComponent(fileName)
+        return directory.appendingPathComponent(cacheFileName(for: url))
     }
-    
-    func ensureCacheDirectory() -> URL? {
+
+    private static func ensureCacheDirectory() -> URL? {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
         let directory = caches.appendingPathComponent(cacheDirectoryName, isDirectory: true)
         if !FileManager.default.fileExists(atPath: directory.path) {
@@ -542,21 +595,12 @@ private extension AltStoreSourcesViewModel {
         }
         return directory
     }
-    
-    func cacheFileName(for url: URL) -> String {
+
+    private static func cacheFileName(for url: URL) -> String {
         let data = Data(url.absoluteString.utf8)
         let digest = SHA256.hash(data: data)
         let hex = digest.map { String(format: "%02x", $0) }.joined()
         return "\(hex).json"
-    }
-    
-    func removeCache(for url: URL) {
-        guard let fileURL = cacheFileURL(for: url) else { return }
-        do {
-            try FileManager.default.removeItem(at: fileURL)
-        } catch {
-            // Ignore cache removal errors
-        }
     }
 }
 
@@ -574,8 +618,21 @@ enum AltStoreSourceLoader {
     static func decode(from data: Data, baseURL: URL) throws -> AltStoreSource {
         try decodeSource(from: data, baseURL: baseURL)
     }
-    
+
+    // Nonisolated async entry point: the actual parsing runs on the cooperative thread pool, not on
+    // the caller's actor, which keeps the main thread free while a large source is decoded.
+    static func decodeOffMain(data: Data, baseURL: URL) async throws -> AltStoreSource {
+        try decode(from: data, baseURL: baseURL)
+    }
+
     private static func decodeSource(from data: Data, baseURL: URL) throws -> AltStoreSource {
+        // Fast path for flat sources: without a single `bundleIdentifier` key the standard AltStore
+        // parser can never produce an app, so skip its full decode of the payload (large community
+        // sources carry tens of thousands of entries) and decode once as a flat source.
+        if data.range(of: bundleIdentifierKey) == nil,
+           let flatSource = decodeFlatSource(from: data, baseURL: baseURL), !flatSource.apps.isEmpty {
+            return flatSource
+        }
         // Standard AltStore layout first. The flat fallback only runs when that layout is
         // present but yields no usable apps, so existing sources behave exactly as before.
         do {
@@ -595,18 +652,15 @@ enum AltStoreSourceLoader {
         }
     }
 
+    private static let bundleIdentifierKey = Data("bundleIdentifier".utf8)
+
     private static func decodeAltStoreSource(from data: Data, baseURL: URL) throws -> AltStoreSource {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom({ decoder in
             let container = try decoder.singleValueContainer()
             let rawValue = try container.decode(String.self)
-            if let isoDate = ISO8601DateFormatter().date(from: rawValue) {
-                return isoDate
-            }
-            let shortFormatter = DateFormatter()
-            shortFormatter.dateFormat = "yyyy-MM-dd"
-            if let shortDate = shortFormatter.date(from: rawValue) {
-                return shortDate
+            if let date = parseDate(rawValue) {
+                return date
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid date format: \(rawValue)")
         })
@@ -795,14 +849,25 @@ enum AltStoreSourceLoader {
         )
     }
     
+    // Formatter creation is expensive and large sources carry one date per entry (tens of
+    // thousands), so a single lock-protected pair is shared. Decoding may run off the main actor.
+    private static let dateFormatterLock = NSLock()
+    private static let isoDateFormatter = ISO8601DateFormatter()
+    private static let shortDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     private static func parseDate(_ value: String?) -> Date? {
         guard let value else { return nil }
-        if let isoDate = ISO8601DateFormatter().date(from: value) {
+        dateFormatterLock.lock()
+        defer { dateFormatterLock.unlock() }
+        if let isoDate = isoDateFormatter.date(from: value) {
             return isoDate
         }
-        let shortFormatter = DateFormatter()
-        shortFormatter.dateFormat = "yyyy-MM-dd"
-        return shortFormatter.date(from: value)
+        return shortDateFormatter.date(from: value)
     }
     
     private static func url(for string: String?, baseURL: URL) -> URL? {
@@ -888,6 +953,7 @@ struct LCSourcesView: View {
                                     filteredApps: apps,
                                     isFiltering: isFiltering,
                                     isExpanded: expandedSources.contains(item.id),
+                                    searchQuery: searchContext.debouncedQuery,
                                     onRefresh: { Task { await viewModel.refreshSource(item) } },
                                     onInstall: install(app:),
                                     onRemove: { sourcePendingRemoval = item },
@@ -998,8 +1064,10 @@ struct LCSourcesView: View {
                 viewModel.loadSourcesIfNeeded()
             }
         }
-        .onChange(of: viewModel.sources) { newSources in
-            let newSet = Set(newSources.map { $0.id })
+        .onChange(of: viewModel.sources.map { $0.id }) { newIDs in
+            // Compare identifiers only: a large source carries tens of thousands of apps, and a
+            // deep equality check of `viewModel.sources` on the main thread is expensive.
+            let newSet = Set(newIDs)
             expandedSources = expandedSources.intersection(newSet)
         }
         .onChange(of: scenePhase) { phase in
@@ -1030,8 +1098,8 @@ struct LCSourcesView: View {
         guard !query.isEmpty else {
             return source.apps
         }
+        let lower = query.lowercased()
         return source.apps.filter { app in
-            let lower = query.lowercased()
             if app.name.lowercased().contains(lower) {
                 return true
             }
@@ -1236,14 +1304,21 @@ private struct ManageSourcesSheet: View {
 }
 
 private struct AltStoreSourceSectionView: View {
+    // Apps are rendered in pages: a large community source can contain tens of thousands of
+    // entries, and building them all at once freezes the UI.
+    private static let pageSize = 50
+
     let item: AltStoreSourcesViewModel.SourceItem
     let filteredApps: [AltStoreSourceApp]
     let isFiltering: Bool
     let isExpanded: Bool
+    let searchQuery: String
     let onRefresh: () -> Void
     let onInstall: (AltStoreSourceApp) -> Void
     let onRemove: () -> Void
     let toggleExpanded: () -> Void
+
+    @State private var visibleCount = AltStoreSourceSectionView.pageSize
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1303,9 +1378,6 @@ private struct AltStoreSourceSectionView: View {
                 )
             } else if let source = item.source, isExpanded || isFiltering {
                 VStack(spacing: 12) {
-                    ForEach(filteredApps[0..<min(50, filteredApps.count)]) { app in
-                        LCSourceAppBanner(app: app, source: source, installAction: onInstall)
-                    }
                     if filteredApps.isEmpty {
                         if source.apps.isEmpty || isFiltering {
                             Text("lc.sources.section.noApps".loc)
@@ -1313,11 +1385,21 @@ private struct AltStoreSourceSectionView: View {
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    } else if filteredApps.count > 50 {
-                        Text("lc.sources.section.tooManyApps".loc)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        ForEach(Array(filteredApps.prefix(visibleCount))) { app in
+                            LCSourceAppBanner(app: app, source: source, installAction: onInstall)
+                        }
+                        if filteredApps.count > visibleCount {
+                            Button {
+                                visibleCount = min(visibleCount + Self.pageSize, filteredApps.count)
+                            } label: {
+                                Text("lc.sources.section.showMore %@".localizeWithFormat(remainingAppsText))
+                                    .font(.subheadline)
+                                    .bold()
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                     }
                 }
             } else if item.isLoading {
@@ -1325,6 +1407,14 @@ private struct AltStoreSourceSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .onChange(of: isExpanded) { _ in visibleCount = Self.pageSize }
+        .onChange(of: searchQuery) { _ in visibleCount = Self.pageSize }
+        .onChange(of: filteredApps.count) { _ in visibleCount = Self.pageSize }
+    }
+
+    private var remainingAppsText: String {
+        let remaining = max(filteredApps.count - visibleCount, 0)
+        return remaining.formatted()
     }
 }
 
