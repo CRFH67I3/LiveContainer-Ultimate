@@ -1,0 +1,142 @@
+diff --git a/AltStore/LaunchViewController.swift b/AltStore/LaunchViewController.swift
+index 2a34628..c84c319 100644
+--- a/AltStore/LaunchViewController.swift
++++ b/AltStore/LaunchViewController.swift
+@@ -185,7 +185,15 @@ final class LaunchViewController: UIViewController {
+             let errorDesc = ErrorProcessing(.fullError).getDescription(error: error as NSError)
+             debugLog("Failed to update sources on launch. \(errorDesc)")
+             
+-            let toastView = ToastView(text: NSLocalizedString("Some sources were unable to load", comment: ""), detailText: nil)
++            var failedSourceNames: [String] = []
++            if let fetchError = error as? AppManager.FetchSourcesError, !fetchError.errors.isEmpty
++            {
++                fetchError.managedObjectContext?.performAndWait {
++                    failedSourceNames = fetchError.errors.keys.compactMap { $0.name }
++                }
++            }
++            let detailText: String? = failedSourceNames.isEmpty ? nil : failedSourceNames.joined(separator: "、")
++            let toastView = ToastView(text: NSLocalizedString("Some sources were unable to load", comment: ""), detailText: detailText)
+             toastView.addTarget(self.destinationViewController, action: #selector(TabBarController.presentSources), for: .touchUpInside)
+             toastView.show(in: self.destinationViewController!.selectedViewController ?? self.destinationViewController!)
+         }
+diff --git a/AltStore/Managing Apps/AppManager.swift b/AltStore/Managing Apps/AppManager.swift
+index 9397828..60c0196 100644
+--- a/AltStore/Managing Apps/AppManager.swift
++++ b/AltStore/Managing Apps/AppManager.swift
+@@ -313,6 +313,14 @@ final class AppManager: ObservableObject, @unchecked Sendable
+                     case .success(let fetchedObjectID):
+                         fetchedSources.insert(managedObjectContext.object(with: fetchedObjectID) as! Source)
+                     case .failure(let nsError as NSError):
++                        // A flat community index (no bundleIdentifier) cannot be signed or installed by
++                        // SideStore; LiveContainer still shows it. Do not count it as a failed source, so
++                        // the launch toast "Some sources were unable to load" is reserved for real problems.
++                        if nsError.domain == FetchSourceOperation.unsupportedFlatSourceDomain {
++                            source.error = nil
++                            debugLog("[FetchSourceOperation] Ignoring flat source: \(source.sourceURL.absoluteString)")
++                            continue
++                        }
+                         let title = String(format: NSLocalizedString("Unable to Refresh “%@” Source", comment: ""), source.name)
+                         let error = nsError.withLocalizedTitle(title)
+                         errors[source] = error
+diff --git a/SideStore/AppConstants.swift b/SideStore/AppConstants.swift
+index de03a9c..257b49f 100644
+--- a/SideStore/AppConstants.swift
++++ b/SideStore/AppConstants.swift
+@@ -36,7 +36,9 @@ public enum AppConstants {
+     }
+     
+     public enum Sources {
+-        public static let fetchTimeout: TimeInterval  = 3.0
++        // Community indexes can be tens of megabytes (a 10 MB flat index used to time out on every
++        // launch under the former 3 s budget).
++        public static let fetchTimeout: TimeInterval  = 30.0
+         public static let defaultSourcesURL           = URL(string: "https://sidestore.io/default-sources")!
+         public static let sideStoreCommunitySourceURL = URL(string: "https://sidestore.io/apps-v2.json/")!
+         public static let sideStoreFallbackIconURL    = URL(string: "https://sidestore.io/apps-v2.json/apps/sidestore/icon.png")!
+diff --git a/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift b/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
+index 06d019d..a40dfb5 100644
+--- a/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
++++ b/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
+@@ -11,6 +11,13 @@ import CoreData
+ import SemanticVersion
+ 
+ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationContext, Source>, @unchecked Sendable {
++    // Flat community indexes list one download link per entry without any `bundleIdentifier` /
++    // `versions` data. SideStore cannot sign or install such entries, so the payload is rejected
++    // with a dedicated error instead of being reported as a broken (or unreachable) source.
++    static let unsupportedFlatSourceDomain = "io.sidestore.SideStore.UnsupportedFlatSource"
++    private static let flatSourceCacheKey = "SideStore.unsupportedFlatSourceURLs"
++    private static let flatSourceCacheLifetime: TimeInterval = 7 * 24 * 60 * 60
++
+     let sourceURL: URL
+     
+     // Non-nil when updating an existing source.
+@@ -56,6 +63,10 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
+         }
+         try await super.executePreconditionCheck(parentProgress: parentProgress)
+         
++        if Self.isRecentlyDetectedFlatSource(self.sourceURL) {
++            throw Self.unsupportedFlatSourceError(for: self.sourceURL)
++        }
++        
+         let dbContext = self.context.dbBackgroundContext
+         
+         if let source = self.source {
+@@ -72,6 +83,11 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
+ 
+         let (data, response) = try await self.fetchSourceData(with: request)
+         
++        if Self.looksLikeFlatSource(data) {
++            Self.rememberFlatSource(self.sourceURL)
++            throw Self.unsupportedFlatSourceError(for: self.sourceURL)
++        }
++        
+         let childContext = DatabaseManager.shared.persistentContainer.newBackgroundContext(parent: dbContext)
+         childContext.mergePolicy = NSOverwriteMergePolicy
+         
+@@ -263,4 +279,45 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
+             }
+         }
+     }
++
++    // MARK: - Flat community source detection
++
++    private static func looksLikeFlatSource(_ data: Data) -> Bool {
++        // Every AltStore/SideStore app entry declares `bundleIdentifier` and every source declares
++        // a `versions` (or `releaseTracks`) list. A flat index declares neither but does carry
++        // per-entry `downloadURL` values.
++        guard data.range(of: Data("downloadURL".utf8)) != nil else { return false }
++        guard data.range(of: Data("bundleIdentifier".utf8)) == nil else { return false }
++        guard data.range(of: Data("versions".utf8)) == nil, data.range(of: Data("releaseTracks".utf8)) == nil else { return false }
++        return true
++    }
++
++    private static func unsupportedFlatSourceError(for url: URL) -> NSError {
++        let message = "这个软件源是扁平格式（没有 bundleIdentifier），SideStore 无法签名安装其中的应用，请在 LiveContainer 的「软件源」中查看。"
++        return NSError(domain: unsupportedFlatSourceDomain, code: 1, userInfo: [NSLocalizedDescriptionKey: message])
++    }
++
++    private static func isRecentlyDetectedFlatSource(_ url: URL) -> Bool {
++        let key = url.absoluteString.lowercased()
++        let entries = UserDefaults.standard.stringArray(forKey: flatSourceCacheKey) ?? []
++        let now = Date().timeIntervalSince1970
++        return entries.contains { entry in
++            guard let separator = entry.firstIndex(of: "|") else { return false }
++            let timestamp = TimeInterval(String(entry[entry.startIndex..<separator])) ?? 0
++            let cachedKey = String(entry[entry.index(after: separator)...])
++            return cachedKey == key && now - timestamp < flatSourceCacheLifetime
++        }
++    }
++
++    private static func rememberFlatSource(_ url: URL) {
++        let key = url.absoluteString.lowercased()
++        let now = Date().timeIntervalSince1970
++        let entries = (UserDefaults.standard.stringArray(forKey: flatSourceCacheKey) ?? []).filter { entry in
++            guard let separator = entry.firstIndex(of: "|") else { return false }
++            let timestamp = TimeInterval(String(entry[entry.startIndex..<separator])) ?? 0
++            let cachedKey = String(entry[entry.index(after: separator)...])
++            return now - timestamp < flatSourceCacheLifetime && cachedKey != key
++        }
++        UserDefaults.standard.set(entries + ["\(now)|\(key)"], forKey: flatSourceCacheKey)
++    }
+ }
