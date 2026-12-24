@@ -105,6 +105,10 @@ echo "==> Applying SideStore shared sources document sync patch (LiveContainer S
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-shared-sources-sync.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-shared-sources-sync.patch"
 
+echo "==> Applying SideStore flat-source resilience patch (skip flat indexes silently, 30 s source timeout, clearer toast)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-flat-source-resilience.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-flat-source-resilience.patch"
+
 echo "==> Verifying applied diffs"
 git -C "$TARGET_DIR/Dependencies/SideSign" diff --stat
 git -C "$TARGET_DIR" diff --stat
