@@ -46,6 +46,7 @@
   - 任意一端添加或删除软件源后，另一端在启动、回到前台或进入「软件源」页时会自动对齐；删除操作带 tombstone 标记，避免另一端把刚删除的源重新加回来。
   - 双端共用同一套 URL 归一化规则判断重复（忽略协议、`www.` 前缀、末尾 `/` 与默认端口差异），`http/https` 与本地文件源均可正常保留。
   - LiveContainer 端额外兼容「扁平格式」JSON 软件源（如 N1：每个条目直接带 `version` / `downloadURL`，没有 `bundleIdentifier` 与 `versions` 数组）：标准 AltStore 解析逻辑保持不变，仅当该源按标准格式解析不出任何应用时才回退到扁平格式识别，并用稳定占位 ID 展示；`.dylib` / `.deb` / `.zip` 等无法安装的附件条目会被自动跳过。
+- **软件源大列表分页加载，进入「软件源」页不再卡顿**：每个软件源的应用列表每批最多显示 50 条，划到底部点击「显示更多（剩余 N 个）」再加载接下来的 50 条，直至全部显示；搜索过滤、收起/展开或刷新源后自动回到首批。软件源缓存的读取、JSON 解码与日期解析已全部移出主线程（后台解码完成后再回主线程刷新界面），并复用日期格式化器、扁平格式源仅解析一次，因此像 N1 这类约 1.7 万条应用的大型源也不会再阻塞界面。「显示更多」文案已同步补齐 21 种语言。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）
 - **Storyboard / XIB 原生编译本地化**：通过 Apple `ibtool --strings-file` + `ibtool --compile` 将 SideStore 全部 8 个 Storyboard / XIB（`Main`、`Settings`、`Authentication`、`Sources`、`InstalledAppsCollectionHeaderView`、`UpdateCollectionViewCell`、`AboutPatreonHeaderView`、`SettingsHeaderFooterView`）原生编译至 `zh-Hans.lproj/`（并将原英文移至 `en.lproj/`），彻底解决底部标签栏（`新闻 / 软件源 / 浏览 / 我的应用 / 设置`）、设置页列表（`名称 / 邮箱 / 账号类型 / 支持团队 / 更换应用图标 / 后台自动刷新 / 刷新时防止息屏 / 允许 Siri 刷新应用...`）等静态界面不生效的问题。
