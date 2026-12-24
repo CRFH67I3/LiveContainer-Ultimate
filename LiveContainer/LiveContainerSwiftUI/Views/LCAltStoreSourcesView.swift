@@ -33,6 +33,9 @@ struct AltStoreSourceApp: Identifiable, Hashable {
     let versions: [AltStoreSourceAppVersion]
     let latestVersion: AltStoreSourceAppVersion?
     let isBeta: Bool
+    // True for entries recovered from the flat (non-AltStore) source layout, which carries no
+    // bundle identifier. `bundleIdentifier` is a synthetic, stable placeholder for these.
+    var isFlatEntry: Bool = false
 }
 
 struct AltStoreSource: Identifiable, Hashable {
@@ -101,7 +104,7 @@ private struct AltStoreSourceAppVersionResponse: Decodable {
     let localizedDescription: String?
     let downloadURL: String?
     let size: Int64?
-    
+
     enum CodingKeys: String, CodingKey {
         case version
         case buildVersion = "buildNumber"
@@ -109,6 +112,80 @@ private struct AltStoreSourceAppVersionResponse: Decodable {
         case localizedDescription
         case downloadURL
         case size
+    }
+}
+
+// Flat source layout: some community sources put one download per entry directly on the app
+// object and drop the AltStore-only fields such as `bundleIdentifier` or `versions`.
+// Used only as a fallback when the standard AltStore parser yields no apps.
+private struct FlatSourceResponse: Decodable {
+    let name: String?
+    let identifier: String?
+    let iconURL: String?
+    let sourceicon: String?     // N1-style key for the source icon
+    let tintColor: String?
+    let subtitle: String?
+    let description: String?
+    let message: String?        // N1-style announcement text
+    let website: String?
+    let apps: [LossyDecodable<FlatSourceAppResponse>]?
+}
+
+private struct FlatSourceAppResponse: Decodable {
+    let name: String?
+    let bundleIdentifier: String?   // present on AltStore entries; flat entries never set it
+    let version: String?
+    let versionDate: String?
+    let versionDescription: String?
+    let downloadURL: String?
+    let iconURL: String?
+    let tintColor: String?
+    let size: LenientInt64?
+    let beta: LenientBool?
+}
+
+// Flat sources are hand-maintained JSON, so numeric and boolean fields arrive as either native
+// values or quoted strings. Mismatched types must not discard the whole entry.
+private struct LenientInt64: Decodable {
+    let value: Int64?
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let intValue = try? container.decode(Int64.self) {
+            value = intValue
+        } else if let doubleValue = try? container.decode(Double.self) {
+            value = Int64(doubleValue)
+        } else if let stringValue = try? container.decode(String.self),
+                  let parsed = Int64(stringValue.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            value = parsed
+        } else {
+            value = nil
+        }
+    }
+}
+
+private struct LenientBool: Decodable {
+    let value: Bool?
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let boolValue = try? container.decode(Bool.self) {
+            value = boolValue
+        } else if let intValue = try? container.decode(Int.self) {
+            value = intValue != 0
+        } else if let stringValue = try? container.decode(String.self) {
+            let lowered = stringValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            value = ["1", "true", "yes"].contains(lowered) ? true
+                : (["0", "false", "no"].contains(lowered) ? false : nil)
+        } else {
+            value = nil
+        }
+    }
+}
+
+// Tolerates malformed individual entries so one bad record cannot discard the whole source.
+private struct LossyDecodable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
     }
 }
 
@@ -499,6 +576,26 @@ enum AltStoreSourceLoader {
     }
     
     private static func decodeSource(from data: Data, baseURL: URL) throws -> AltStoreSource {
+        // Standard AltStore layout first. The flat fallback only runs when that layout is
+        // present but yields no usable apps, so existing sources behave exactly as before.
+        do {
+            let source = try decodeAltStoreSource(from: data, baseURL: baseURL)
+            if !source.apps.isEmpty {
+                return source
+            }
+            if let flatSource = decodeFlatSource(from: data, baseURL: baseURL), !flatSource.apps.isEmpty {
+                return flatSource
+            }
+            return source
+        } catch {
+            if let flatSource = decodeFlatSource(from: data, baseURL: baseURL), !flatSource.apps.isEmpty {
+                return flatSource
+            }
+            throw error
+        }
+    }
+
+    private static func decodeAltStoreSource(from data: Data, baseURL: URL) throws -> AltStoreSource {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom({ decoder in
             let container = try decoder.singleValueContainer()
@@ -513,7 +610,7 @@ enum AltStoreSourceLoader {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid date format: \(rawValue)")
         })
-        
+
         let response = try decoder.decode(AltStoreSourceResponse.self, from: data)
         guard let name = response.name else {
             throw NSError(domain: "AltStoreSource", code: 0, userInfo: [NSLocalizedDescriptionKey: "lc.sources.error.malformed".loc])
@@ -532,6 +629,111 @@ enum AltStoreSourceLoader {
             website: url(for: response.website, baseURL: baseURL),
             apps: apps
         )
+    }
+
+    // MARK: - Flat source layout (no bundleIdentifier / versions per app)
+
+    private static func decodeFlatSource(from data: Data, baseURL: URL) -> AltStoreSource? {
+        guard let response = try? JSONDecoder().decode(FlatSourceResponse.self, from: data) else {
+            return nil
+        }
+        let entries = response.apps ?? []
+        guard !entries.isEmpty else { return nil }
+        // Only treat the payload as a flat source when no entry declares a bundle identifier.
+        // A source that does declare one is an AltStore source, and if it failed to parse its
+        // error must stay visible instead of being papered over by placeholder identifiers.
+        let hasAltStoreEntries = entries.contains { $0.value?.bundleIdentifier != nil }
+        guard !hasAltStoreEntries else { return nil }
+
+        var seenPlaceholders = Set<String>()
+        var apps: [AltStoreSourceApp] = []
+        apps.reserveCapacity(entries.count)
+        for (index, wrapper) in entries.enumerated() {
+            guard let entry = wrapper.value,
+                  let app = buildFlatApp(from: entry, index: index, baseURL: baseURL,
+                                         fallbackTint: response.tintColor,
+                                         seenPlaceholders: &seenPlaceholders) else {
+                continue
+            }
+            apps.append(app)
+        }
+        guard !apps.isEmpty else { return nil }
+
+        return AltStoreSource(
+            name: response.name ?? baseURL.host ?? baseURL.absoluteString,
+            identifier: response.identifier,
+            subtitle: response.subtitle,
+            description: response.description ?? response.message,
+            iconURL: url(for: response.iconURL ?? response.sourceicon, baseURL: baseURL),
+            headerURL: nil,
+            tintColor: color(from: response.tintColor),
+            website: url(for: response.website, baseURL: baseURL),
+            apps: apps
+        )
+    }
+
+    private static func buildFlatApp(from entry: FlatSourceAppResponse,
+                                     index: Int,
+                                     baseURL: URL,
+                                     fallbackTint: String?,
+                                     seenPlaceholders: inout Set<String>) -> AltStoreSourceApp? {
+        // Entries that do carry a bundle identifier belong to an AltStore-style source; if such a
+        // source failed to parse, it must keep failing instead of silently switching layouts.
+        guard entry.bundleIdentifier == nil else {
+            return nil
+        }
+        guard let name = entry.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+              let downloadURLString = entry.downloadURL,
+              let downloadURL = url(for: downloadURLString, baseURL: baseURL),
+              let scheme = downloadURL.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+        // Index pages, dylib/deb/zip bundles and similar attachments cannot be installed as apps.
+        let fileExtension = downloadURL.pathExtension.lowercased()
+        if fileExtension.isEmpty && (downloadURL.path.isEmpty || downloadURL.path == "/") {
+            return nil
+        }
+        guard fileExtension.isEmpty || fileExtension == "ipa" || fileExtension == "tipa" else {
+            return nil
+        }
+
+        let version = AltStoreSourceAppVersion(
+            version: entry.version ?? "",
+            buildVersion: nil,
+            releaseDate: parseDate(entry.versionDate),
+            localizedDescription: entry.versionDescription,
+            downloadURL: downloadURL,
+            size: entry.size?.value
+        )
+
+        // No real bundle identifier exists here; a deterministic placeholder keeps lists stable
+        // across refreshes and de-duplicates repeated download URLs.
+        var placeholder = "flat." + shortDigest(downloadURLString)
+        if !seenPlaceholders.insert(placeholder).inserted {
+            placeholder += ".\(index)"
+            seenPlaceholders.insert(placeholder)
+        }
+
+        return AltStoreSourceApp(
+            name: name,
+            bundleIdentifier: placeholder,
+            developerName: nil,
+            subtitle: nil,
+            description: entry.versionDescription,
+            iconURL: url(for: entry.iconURL, baseURL: baseURL),
+            tintColor: color(from: entry.tintColor ?? fallbackTint),
+            screenshots: [],
+            versions: [version],
+            latestVersion: version,
+            isBeta: entry.beta?.value ?? false,
+            isFlatEntry: true
+        )
+    }
+
+    private static func shortDigest(_ value: String) -> String {
+        let digest = SHA256.hash(data: Data(value.utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
     
     private static func buildApp(from response: AltStoreSourceAppResponse, baseURL: URL, fallbackTint: String?) -> AltStoreSourceApp? {
@@ -1152,6 +1354,9 @@ private struct LCSourceAppBanner: View {
     private var metadataText: String {
         guard let latest = app.latestVersion else {
             return app.bundleIdentifier
+        }
+        if app.isFlatEntry {
+            return latest.version
         }
         if let build = latest.buildVersion, !build.isEmpty {
             return "\(latest.version) (\(build)) • \(app.bundleIdentifier)"

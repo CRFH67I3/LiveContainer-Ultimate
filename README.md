@@ -45,6 +45,7 @@
   - 首次升级会自动把 LiveContainer 旧版 `UserDefaults` 中的软件源迁移到共享文档，并与 SideStore 已有软件源合并；SideStore 内置默认源不写入共享文档，仍由 SideStore 单独维护。
   - 任意一端添加或删除软件源后，另一端在启动、回到前台或进入「软件源」页时会自动对齐；删除操作带 tombstone 标记，避免另一端把刚删除的源重新加回来。
   - 双端共用同一套 URL 归一化规则判断重复（忽略协议、`www.` 前缀、末尾 `/` 与默认端口差异），`http/https` 与本地文件源均可正常保留。
+  - LiveContainer 端额外兼容「扁平格式」JSON 软件源（如 N1：每个条目直接带 `version` / `downloadURL`，没有 `bundleIdentifier` 与 `versions` 数组）：标准 AltStore 解析逻辑保持不变，仅当该源按标准格式解析不出任何应用时才回退到扁平格式识别，并用稳定占位 ID 展示；`.dylib` / `.deb` / `.zip` 等无法安装的附件条目会被自动跳过。
 
 ### 2. 完整原生 `ibtool` 编译的 SideStore 0.7.0 简体中文汉化（`zh-Hans`）
 - **Storyboard / XIB 原生编译本地化**：通过 Apple `ibtool --strings-file` + `ibtool --compile` 将 SideStore 全部 8 个 Storyboard / XIB（`Main`、`Settings`、`Authentication`、`Sources`、`InstalledAppsCollectionHeaderView`、`UpdateCollectionViewCell`、`AboutPatreonHeaderView`、`SettingsHeaderFooterView`）原生编译至 `zh-Hans.lproj/`（并将原英文移至 `en.lproj/`），彻底解决底部标签栏（`新闻 / 软件源 / 浏览 / 我的应用 / 设置`）、设置页列表（`名称 / 邮箱 / 账号类型 / 支持团队 / 更换应用图标 / 后台自动刷新 / 刷新时防止息屏 / 允许 Siri 刷新应用...`）等静态界面不生效的问题。
