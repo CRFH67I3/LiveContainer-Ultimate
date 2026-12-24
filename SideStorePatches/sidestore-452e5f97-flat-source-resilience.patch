@@ -14,7 +14,7 @@ index 2a34628..c84c319 100644
 +                    failedSourceNames = fetchError.errors.keys.compactMap { $0.name }
 +                }
 +            }
-+            let detailText: String? = failedSourceNames.isEmpty ? nil : failedSourceNames.joined(separator: "、")
++            let detailText: String? = failedSourceNames.isEmpty ? nil : failedSourceNames.joined(separator: ", ")
 +            let toastView = ToastView(text: NSLocalizedString("Some sources were unable to load", comment: ""), detailText: detailText)
              toastView.addTarget(self.destinationViewController, action: #selector(TabBarController.presentSources), for: .touchUpInside)
              toastView.show(in: self.destinationViewController!.selectedViewController ?? self.destinationViewController!)
