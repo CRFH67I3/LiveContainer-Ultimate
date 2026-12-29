@@ -134,6 +134,12 @@ struct LCTabView: View {
                 LCLocalDevVPNCoordinator.shared.resumePendingLaunchIfReady(requireActiveTunnel: true, waitForSettle: true)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.InstallAppNotification)) { notification in
+            if let info = notification.object as? [String: Any], let url = info["url"] as? URL {
+                sharedModel.selectedTab = .apps
+                sharedModel.appRequest = .install(url)
+            }
+        }
     }
     
     func dispatchURL(url: URL) {

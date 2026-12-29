@@ -66,8 +66,16 @@ final class LCBuiltInThemeHostBridge: NSObject {
             .flatMap { $0.windows }
         let window = windows.first(where: { $0.isKeyWindow }) ?? windows.first
         var top = window?.rootViewController
-        while let presented = top?.presentedViewController {
-            top = presented
+        while true {
+            if let presented = top?.presentedViewController {
+                top = presented
+            } else if let nav = top as? UINavigationController, let visible = nav.visibleViewController {
+                top = visible
+            } else if let tab = top as? UITabBarController, let selected = tab.selectedViewController {
+                top = selected
+            } else {
+                break
+            }
         }
         return top
     }
@@ -76,17 +84,24 @@ final class LCBuiltInThemeHostBridge: NSObject {
         if let host = LCAppListHostCoordinator.shared.hostView, let nav = host.navigationController {
             return nav
         }
-        var current = topViewController()
-        while let vc = current {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+        let window = windows.first(where: { $0.isKeyWindow }) ?? windows.first
+        guard let root = window?.rootViewController else { return nil }
+        var queue = [root]
+        var found: [UINavigationController] = []
+        while !queue.isEmpty {
+            let vc = queue.removeFirst()
             if let nav = vc as? UINavigationController {
-                return nav
+                found.append(nav)
             }
-            if let nav = vc.navigationController {
-                return nav
+            if let presented = vc.presentedViewController {
+                queue.append(presented)
             }
-            current = vc.parent
+            queue.append(contentsOf: vc.children)
         }
-        return nil
+        return found.last(where: { $0.viewIfLoaded?.window != nil }) ?? found.last
     }
 
     static func openNavigationView(view: AnyView) {
