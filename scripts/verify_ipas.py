@@ -66,7 +66,7 @@ def verify_ipa(path: str, edition: str) -> None:
         # 4. Verify embedded patched SideStore 0.7.0 + SideSign memory retention patch compiled in
         ss_info = plistlib.loads(z.read("Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist"))
         ss_ver = ss_info.get("CFBundleShortVersionString", "")
-        assert ss_ver.startswith("0.7.0") and "452e5f97" in ss_ver, f"Unexpected embedded SideStore version: {ss_ver}"
+        assert ss_ver.startswith("0.7.0") and "a6cb0e7" in ss_ver, f"Unexpected embedded SideStore version: {ss_ver}"
 
         # 4b. Verify Security.framework signer migration (3.8.15+, no legacy ZSign.dylib or OpenSSL.framework)
         assert "Payload/LiveContainer.app/Frameworks/ZSign.dylib" not in names, "Legacy ZSign.dylib must stay removed (since 3.8.15)!"
@@ -127,7 +127,7 @@ def verify_ipa(path: str, edition: str) -> None:
         for expected_zh in ("我的应用", "浏览", "资讯"):
             assert has_localized_text(main_zh_blob, expected_zh), f"Compiled Main.storyboardc missing '{expected_zh}'!"
         assert has_localized_text(header_zh_blob, "全部刷新"), "Compiled InstalledAppsCollectionHeaderView.nib missing '全部刷新'!"
-        # Verify SideStore 452e5f97 sidebar/experimental-feature UI strings are localized in zh-Hans
+        # Verify SideStore a6cb0e7 sidebar/experimental-feature UI strings are localized in zh-Hans
         ss_zh_table = plistlib.loads(z.read(ss_zh_prefix + "Localizable.strings"))
         for key in (
             "SIDEBAR",
@@ -136,7 +136,7 @@ def verify_ipa(path: str, edition: str) -> None:
             "Sidebar tab group disabled",
             "The grouped sidebar didn't work on the last launch (a crash or empty content), so it was switched off and flat tabs are used. Drag-to-reorder in the sidebar is unavailable.",
         ):
-            assert ss_zh_table.get(key), f"Missing SideStore 452e5f97 zh-Hans key: {key}"
+            assert ss_zh_table.get(key), f"Missing SideStore a6cb0e7 zh-Hans key: {key}"
         print(f"  [OK] Embedded SideStore {ss_ver}: retention + fallback + refreshall + native ibtool zh-Hans storyboards verified")
 
         # 5. Verify StikJIT & Built-in StikDebug presence/absence per edition
