@@ -58,6 +58,12 @@ struct LCPath {
 class SharedModel: ObservableObject {
     @Published var selectedTab: LCTabIdentifier = .apps
     @Published var deepLink: URL?
+
+    enum AppRequest: Equatable {
+        case open(URL)
+        case install(URL)
+    }
+    @Published var appRequest: AppRequest?
     
     @Published var isHiddenAppUnlocked = false
     @Published var developerMode = false
@@ -91,7 +97,13 @@ class SharedModel: ObservableObject {
     var mainWindowOpened = false
     
     public static let keychainAccessGroupCount = 128
-    
+
+    var canEditAppGrid: Bool { multiLCStatus == 0 }
+
+    func gridOrder(hidden: Bool) -> LCAppGridOrder {
+        LCAppGridOrder(hidden: hidden, defaults: LCUtils.appGroupUserDefault, canWrite: canEditAppGrid)
+    }
+
     func updateMultiLCStatus() {
         if LCUtils.appUrlScheme()?.lowercased() != "livecontainer" {
             multiLCStatus = 2

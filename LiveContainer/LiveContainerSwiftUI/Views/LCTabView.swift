@@ -32,6 +32,7 @@ struct LCTabView: View {
                     .tag(LCTabIdentifier.sources)
             }
             LCAppListView()
+                .ignoresSafeArea(.container)
                 .tabItem {
                     Label("lc.tabView.apps".loc, systemImage: "square.stack.3d.up.fill")
                 }
@@ -139,32 +140,35 @@ struct LCTabView: View {
         repeat {
             if url.isFileURL {
                 sharedModel.selectedTab = .apps
-                break
+                sharedModel.appRequest = .open(url)
+                return
             }
             let incomingScheme = url.scheme?.lowercased() ?? ""
             if incomingScheme == "sidestore" || incomingScheme == "stikdebug" || incomingScheme == "stikjit" {
                 sharedModel.selectedTab = .apps
-                break
+                sharedModel.appRequest = .open(url)
+                return
             }
-            
+
             guard let host = url.host?.lowercased() else {
                 return
             }
-            
+
             switch host {
             case "livecontainer-launch", "install", "open-web-page", "open-url":
                 sharedModel.selectedTab = .apps
+                sharedModel.appRequest = .open(url)
             case "certificate":
                 sharedModel.selectedTab = .settings
+                sharedModel.deepLink = url
             case "source":
                 sharedModel.selectedTab = .sources
+                sharedModel.deepLink = url
             default:
                 return
             }
-            
-        } while(false)
 
-        sharedModel.deepLink = url
+        } while(false)
     }
 
     func handleForwardedMultitaskJITURL(url: URL) {

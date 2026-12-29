@@ -1875,12 +1875,12 @@ final class LCBackgroundKeepAliveManager: NSObject, ObservableObject {
 @MainActor
 final class LCAppListHostCoordinator {
     static let shared = LCAppListHostCoordinator()
-    var hostView: LCAppListView?
+    var hostView: LCAppListViewController?
     weak var mainSceneSession: UISceneSession?
 
     private init() {}
 
-    func registerHost(_ view: LCAppListView) {
+    func registerHost(_ view: LCAppListViewController) {
         guard LCBuiltInModulesManager.isQuickSwitcherBundled else { return }
         hostView = view
     }

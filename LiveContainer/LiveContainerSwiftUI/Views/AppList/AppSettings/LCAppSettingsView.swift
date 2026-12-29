@@ -95,7 +95,7 @@ struct LCAppSettingsView: View {
                 }
                 
                 if !model.uiIsShared {
-                    if LCUtils.isAppGroupAltStoreLike() || LCUtils.store() == .ADP {
+                    if LCSharedUtils.appGroupID() != nil {
                         Button("lc.appSettings.toSharedApp".loc) {
                             Task { await moveToAppGroup()}
                         }
