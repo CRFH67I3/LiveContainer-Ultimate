@@ -83,7 +83,7 @@ ROOT_PLIST="$APP_DIR/Settings.bundle/Root.plist"
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" "$ROOT_PLIST"
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" "$ROOT_PLIST"
 
-# Unpack patched SideStore 0.7.0 (452e5f97) and embed as SideStoreApp.framework
+# Unpack patched SideStore 0.7.0 (a6cb0e7) and embed as SideStoreApp.framework
 echo "==> Embedding patched SideStoreApp.framework"
 unzip -q "$SIDESTORE_IPA" -d "$WORK_DIR/ss_unpack"
 mv "$WORK_DIR/ss_unpack/Payload/SideStore.app" "$APP_DIR/Frameworks/SideStoreApp.framework"
