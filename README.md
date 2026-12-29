@@ -102,7 +102,7 @@
 
 本仓库内置完整 GitHub Actions 云端构建流水线（[`.github/workflows/build-ultimate.yml`](.github/workflows/build-ultimate.yml)），会自动拉取上游依赖、应用 `SideStorePatches/` 补丁、使用原生 `ibtool` 编译中文 Storyboard/XIB、编译 `StikPairFFI` Rust XCFramework、打包 Ultimate IPA 并执行 [`scripts/verify_ipas.py`](scripts/verify_ipas.py) 全链路二进制取证校验：
 1. Fork 本仓库。
-2. 在仓库的 **Actions → Build LiveContainer 3.8.16 Ultimate** 中点击 **Run workflow** 即可自动生成 `Ultimate.ipa` 与 `SHA256SUMS.txt`。
+2. 向 `main` 分支推送代码提交（不含 `docs/`、`*.md`、`loopback-overrides/`）即自动触发构建，也可在 **Actions → Build LiveContainer 3.8.16 Ultimate** 中点击 **Run workflow** 手动触发；构建产物 `LiveContainer-SideStore-3.8.16-Ultimate.ipa` 与 `SHA256SUMS.txt` 作为 workflow artifact 上传（不自动创建 Release）。
 
 ---
 

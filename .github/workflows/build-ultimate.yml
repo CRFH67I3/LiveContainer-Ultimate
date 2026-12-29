@@ -2,15 +2,6 @@ name: Build LiveContainer 3.8.16 Ultimate
 
 on:
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish GitHub Release with Ultimate IPA"
-        type: boolean
-        default: false
-      release_tag:
-        description: "Release tag name (when publish_release is true)"
-        type: string
-        default: "v3.8.16.1-ultimate"
   push:
     branches: [main]
     paths-ignore:
@@ -19,7 +10,7 @@ on:
       - 'loopback-overrides/**'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-ultimate-${{ github.ref }}
@@ -242,26 +233,3 @@ jobs:
           path: |
             dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa
             dist/releases/SHA256SUMS.txt
-
-      - name: Publish GitHub Release (Optional)
-        if: inputs.publish_release == true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ inputs.release_tag }}"
-          cat > dist/releases/release_notes.md <<'EOF'
-          - **同步上游更新**：合并上游 LiveContainer **3.8.16**（`8db9124`）；内置 SideStore 升级至 `452e5f97`（新增 iPad 边栏标签组与实验特性开关，已补全简体/繁体中文）；内置 StikDebug 升级至 **3.4.0**（回环 VPN 配置改用 Clash Mi 与 `loopback.yaml`，新增连接重试协调与实时活动提示，已补全中文翻译）。
-          - **汉化完善**：补全 SideStore BETA 测试提示、开发者选项（Widget 选项/日志轮转）、健康检查「需要操作」说明与刷新记录错误描述等中文翻译；内置 SideStore 设置页底部版本信息下方新增 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息，移除底部悬浮信息栏并去重（SideStore 与 LiveContainer 各自读取自身版本号）。
-          - **精简版本**：移除 `Ultimate-ThemeMod`（内置主题 + Mod 零闪烁版），仅保留默认 `Ultimate` 版本。
-          - **内置 StikDebug 3.4.0 返回键修复**：
-            - 恢复像 SideStore 一致的左上角导航栏 `escape` 返回按钮，避开与 StikDebug 原有左上角按钮重叠导致的同触闪退。
-          - **内置 SideStore dock 退出按钮**：新闻 / 软件源 / 浏览 / 我的应用 / 设置 5 个 dock 根页面左上角统一提供 `escape` 退出当前程序按钮（浏览页保留原有右上角排序按钮）。
-          - **软件源双端共享**：LiveContainer「软件源」与内置 SideStore「软件源」共用同一份 App Group 文档（`LiveContainer/SharedSources.json`），任一端添加/删除自动同步，首次启动自动合并双方已有软件源，避免重复添加。
-          EOF
-          gh release delete "$TAG" --yes 2>/dev/null || true
-          gh release create "$TAG" \
-            dist/releases/LiveContainer-SideStore-3.8.16-Ultimate.ipa \
-            dist/releases/SHA256SUMS.txt \
-            --title "LiveContainer 3.8.16 Ultimate ($TAG)" \
-            --notes-file dist/releases/release_notes.md \
-            --latest
