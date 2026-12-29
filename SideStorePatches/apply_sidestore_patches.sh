@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Clones exact SideStore/SideStore@452e5f97 (upstream develop, includes iPad sidebar)
+# Clones exact SideStore/SideStore@a6cb0e7 (upstream develop, includes iPad sidebar + cert fixes)
+# Patches named sidestore-452e5f97-* were authored against 452e5f97 and still apply on a6cb0e7
 # + submodules (SideSign@752d1ef6) and applies the LiveContainer support commits
 # (bundle-id deeplink routing, nightly CI prepopulate) plus our source-level patches
 # (memory entitlements, Anisette v3 identifier encoding compatibility, database start
@@ -11,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${1:-SideStore-patched}"
-SIDESTORE_COMMIT="452e5f97796e8feae1725e7b15f4b1b0923c8a08"
+SIDESTORE_COMMIT="a6cb0e7b5cbe8ab5feef2a357dc9a6bdd6ad5aa0"
 EXPECTED_SIDESIGN_COMMIT="752d1ef602aa792a432ffa1e71646dc1ecf7363c"
 EXPECTED_MINIMUXER_COMMIT="f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"
 
