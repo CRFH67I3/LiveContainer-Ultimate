@@ -17,7 +17,7 @@
   </a>
 </p>
 
-基于官方 **LiveContainer 3.8.16 (`8db9124`)**（已切换原生 `Security.framework` 签名器，移除 `ZSign` 与 `OpenSSL`）、源码补丁版 **SideStore `0.7.0+452e5f97`**（含 `iloader` 配对文件修复与 URL Scheme 校验修复、`SideSign@752d1ef6`）与 **StikDebug `3.4.0` / StikJIT `2.0.1`** 源码级深度整合，仅占用 **1 个免费开发者侧载 App 名额**，**零额外 App ID 消耗**。仅保留默认 **Ultimate 主力版** 单一发行版。
+基于官方 **LiveContainer 3.8.16 (`8db9124`)**（已切换原生 `Security.framework` 签名器，移除 `ZSign` 与 `OpenSSL`）、源码补丁版 **SideStore `0.7.0+a6cb0e7`**（含 `iloader` 配对文件修复与 URL Scheme 校验修复、`SideSign@752d1ef6`）与 **StikDebug `3.4.0` / StikJIT `2.0.1`** 源码级深度整合，仅占用 **1 个免费开发者侧载 App 名额**，**零额外 App ID 消耗**。仅保留默认 **Ultimate 主力版** 单一发行版。
 
 ---
 
@@ -27,7 +27,7 @@
 
 | 版本 | 文件大小 | 定位与适用场景 | 直接下载 |
 | :--- | :---: | :--- | :---: |
-| **Ultimate 主力版（纯净三合一）** | `~78 MB` | **原版界面全功能主力版**：LiveContainer 3.8.16（原生 `Security.framework` 签名 + 设置页「后台保活」+ 21 种语言统一本地化）+ 完整原生 `ibtool` 编译 21 语种 SideStore 0.7.0 (`452e5f97`) + 完整内置 StikDebug 3.4.0（含 429 条补丁翻译 & `Clash Mi`/`sing-box` 回环适配）& 无头 StikJIT 2.0.1（含内置离线 DDI） + 代理回环优先 / 一键无损覆写配置 / LocalDevVPN 兜底 + 一键刷新 SideStore + 软件源双端共享 + 本机无线自配对 + 游戏模式 + 三项内存权限保留 | [下载 Ultimate.ipa](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/LiveContainer-SideStore-3.8.16-Ultimate.ipa) |
+| **Ultimate 主力版（纯净三合一）** | `~78 MB` | **原版界面全功能主力版**：LiveContainer 3.8.16（原生 `Security.framework` 签名 + 设置页「后台保活」+ 21 种语言统一本地化）+ 完整原生 `ibtool` 编译 21 语种 SideStore 0.7.0 (`a6cb0e7`) + 完整内置 StikDebug 3.4.0（含 429 条补丁翻译 & `Clash Mi`/`sing-box` 回环适配）& 无头 StikJIT 2.0.1（含内置离线 DDI） + 代理回环优先 / 一键无损覆写配置 / LocalDevVPN 兜底 + 一键刷新 SideStore + 软件源双端共享 + 本机无线自配对 + 游戏模式 + 三项内存权限保留 | [下载 Ultimate.ipa](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/LiveContainer-SideStore-3.8.16-Ultimate.ipa) |
 | **SHA-256 校验清单** | `~200 B` | 正式版 IPA 的 SHA-256 完整性校验文件 | [下载 SHA256SUMS.txt](https://github.com/123huaiyy/LiveContainer-Ultimate/releases/latest/download/SHA256SUMS.txt) |
 
 > 注：原 `Ultimate-ThemeMod`（内置主题 + Mod 零闪烁版）已移除，不再随本仓库构建与发布；如需美化主题、Mod 工坊或应用内悬浮切换器，可自行将对应 `.dylib` 放入 `Tweaks/` 目录按传统方式加载。
@@ -38,7 +38,7 @@
 
 ### 1. 真正三合一，零额外 App ID 消耗
 - **单 App 槽位**：将 **LiveContainer 3.8.16** + **SideStore 0.7.0** + **StikDebug 3.4.0 / StikJIT 2.0.1** 整合为单个 IPA，免费个人 Apple ID 仅占 1 个应用槽位。
-- **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`452e5f97`）。
+- **原生 `Security.framework` 签名器（3.8.16 升级）**：同步上游 LiveContainer 3.8.16，以苹果原生 `Security.framework` + `SwiftASN1` 替代旧版 `ZSign` 与 `OpenSSL`，包体更精简、签名与证书校验更原生；内置 SideStore 设置页底部版本信息下方合并显示 iOS 系统版本（含构建号）、设备型号与 `LC` 开头的 LiveContainer 版本信息（原底部悬浮信息栏已移除并去重，SideStore 与 LiveContainer 各自读取自身 Bundle 版本号），并合并最新 `iloader` 配对文件修复（`a6cb0e7`）。
 - **零新增扩展**：复用原版既有的 `LiveProcess.appex` 承载辅助进程，严格保持原版 4 个 `.appex`（共 5 个 App ID），完整保留原始 Bundle ID `com.kdt.livecontainer`，支持从原版或其他版本无损覆盖升级。
 - **内置 SideStore 退出按钮补全**：底部 5 个 dock 标签页根页面（新闻 / 软件源 / 浏览 / 我的应用 / 设置）左上角均提供 `escape` 退出当前程序按钮（轻触反馈 + 防重复触发，点击返回 LiveContainer），与原版「我的应用」按钮位置一致；浏览页原有右上角排序按钮保留。
 - **软件源双端共享**：LiveContainer 主界面「软件源」与内置 SideStore「软件源」共用 App Group 内的同一份文档 `LiveContainer/SharedSources.json`，无需在两处重复添加。
