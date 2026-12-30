@@ -23,10 +23,10 @@ index 9c7201e..c4fa4b8 100644
          get { self.string(forKey: #function) }
          set { self.set(newValue, forKey: #function) }
 diff --git a/SideStore/AppConstants.swift b/SideStore/AppConstants.swift
-index de03a9c..f0af3b9 100644
+index 257b49f..5edecf3 100644
 --- a/SideStore/AppConstants.swift
 +++ b/SideStore/AppConstants.swift
-@@ -97,6 +97,17 @@ public enum AppConstants {
+@@ -99,6 +99,17 @@ public enum AppConstants {
          public enum Servers {
              public static let defaultSource        = "https://servers.sidestore.io/servers.json"
              public static let defaultServerURL     = "https://ani.sidestore.io"
@@ -364,7 +364,7 @@ index 345d057..30a79be 100644
      func resolveTeam(_ teams: [ALTTeam]) async throws -> ALTTeam
      func resolveProvisioningError(_ error: Error) async -> ProvisioningErrorDecision
 diff --git a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift b/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
-index 1ff9135..02210e6 100644
+index 1ff9135..464c1b4 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
 @@ -62,9 +62,6 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
@@ -422,7 +422,7 @@ index 1ff9135..02210e6 100644
      private func provision(team: ALTTeam,
                             session: ALTAppleAPISession,
                             stepWeight: Int64,
-@@ -346,3 +320,87 @@ private extension SignInOperation {
+@@ -346,3 +320,84 @@ private extension SignInOperation {
          return selectedTeam
      }
  }
@@ -448,7 +448,6 @@ index 1ff9135..02210e6 100644
 +    private func signInWithFailover(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
 +        let config = AnisetteConfigManager.shared
 +        let servers = await AnisetteProvider.signInServers()
-+        let customClient = await config.customClient()
 +
 +        var saved: (server: URL, client: SignInClient)?
 +        if config.anisetteAdiBlob != nil, let client = config.signInClient,
@@ -460,9 +459,7 @@ index 1ff9135..02210e6 100644
 +            return try await SignInFailover.run(
 +                servers: servers,
 +                saved: saved,
-+                clients: { advertised in
-+                    customClient.map { [$0] } ?? SignInFailover.defaultClients(advertised)
-+                }
++                clients: { advertised in SignInFailover.defaultClients(advertised) }
 +            ) { attempt in
 +                try await self.checkSignInCancelled()
 +                await self.handler.showSignInAttempt(attempt.number)
@@ -511,7 +508,7 @@ index 1ff9135..02210e6 100644
 +    }
 +}
 diff --git a/SideStore/Handlers/SignInFlowHandler.swift b/SideStore/Handlers/SignInFlowHandler.swift
-index c8d2ef0..d4b7a4f 100644
+index f452dc0..598f434 100644
 --- a/SideStore/Handlers/SignInFlowHandler.swift
 +++ b/SideStore/Handlers/SignInFlowHandler.swift
 @@ -17,6 +17,7 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {

@@ -79,6 +79,7 @@ def verify_ipa(path: str, edition: str) -> None:
         refreshall_found = False
         identity_headers_found = False
         retry_layer_found = False
+        iloader_client_found = False
         for n in names:
             if n.startswith("Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/") and not n.endswith("/"):
                 info_entry = z.getinfo(n)
@@ -99,11 +100,15 @@ def verify_ipa(path: str, edition: str) -> None:
                     identity_headers_found = True
                 if b"[SignInFailover]" in blob and b"The anisette server you signed in with" in blob:
                     retry_layer_found = True
+                if (b"MacBookPro17,1" in blob and b"akd/1.0 CFNetwork/3896.200.61" in blob
+                        and b"27.0 (27A5218g)" in blob):
+                    iloader_client_found = True
         assert marker_found, "SideSign memory entitlement retention patch string NOT found in embedded SideStore!"
         assert fallback_found, "SideStore tiered fallback patch string NOT found in embedded SideStore!"
         assert refreshall_found, "SideStore one-tap refreshall deeplink patch string NOT found in embedded SideStore!"
         assert identity_headers_found, "SideSign GrandSlam client identity headers patch NOT found in embedded SideStore!"
         assert retry_layer_found, "BariStore sign-in retry layer patch NOT found in embedded SideStore!"
+        assert iloader_client_found, "iloader/isideload GrandSlam client identity values NOT found in embedded SideStore!"
 
         # Verify SideStore natively ibtool-compiled Simplified Chinese (zh-Hans) localization + en.lproj fallback
         ss_locs = set(ss_info.get("CFBundleLocalizations", []))

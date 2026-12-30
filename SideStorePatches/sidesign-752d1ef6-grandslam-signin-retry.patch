@@ -121,10 +121,10 @@ index 0000000..d3e1445
 +}
 diff --git a/Sources/Anisette/SignInFailover.swift b/Sources/Anisette/SignInFailover.swift
 new file mode 100644
-index 0000000..3122b71
+index 0000000..3f6f0ba
 --- /dev/null
 +++ b/Sources/Anisette/SignInFailover.swift
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,254 @@
 +//
 +//  SignInFailover.swift
 +//  SideSign
@@ -291,6 +291,15 @@ index 0000000..3122b71
 +                if serverClient.usesAndroidADI {
 +                    throw AnisetteError.providerNotReady("\(server.host ?? "server") uses Apple's Android library, which Apple refuses")
 +                }
++            } catch let error as AnisetteError {
++                if case .badServerResponse = error {
++                    // Servers that do not implement /v3/client_info still work with the iloader client identity.
++                    serverClient = .currentMac
++                } else {
++                    debugLog("[SignInFailover] Skipping \(server.absoluteString): \(error.localizedDescription)")
++                    if number == 0 { lastError = error }
++                    continue
++                }
 +            } catch {
 +                debugLog("[SignInFailover] Skipping \(server.absoluteString): \(error.localizedDescription)")
 +                // A server that is down says nothing about the sign-in: keep Apple's answer to an earlier one.
@@ -364,37 +373,42 @@ index 0000000..3122b71
 +        }
 +    }
 +
-+    /// A current Mac first, then exactly what the server advertises.
++    /// The iloader client identity first, then whatever the server advertises.
 +    public static let defaultClients: @Sendable (SignInClient) -> [SignInClient] = { advertised in
-+        guard advertised.namesMac, advertised != .currentMac else { return [advertised] }
++        guard advertised != .currentMac else { return [.currentMac] }
 +        return [.currentMac, advertised]
 +    }
 +}
 diff --git a/Sources/Constants.swift b/Sources/Constants.swift
-index 53d3070..f18bd50 100644
+index 53d3070..8e30d09 100644
 --- a/Sources/Constants.swift
 +++ b/Sources/Constants.swift
-@@ -15,6 +15,9 @@ public enum Constants {
+@@ -15,6 +15,11 @@ public enum Constants {
          public static let service        = "iCloud"
          public static let headerVersion  = "1.0.1"
          public static let authApp        = "com.apple.gs.xcode.auth"
 +        public static let clientAppName        = "Xcode"
 +        public static let clientBundleID       = "com.apple.dt.Xcode"
 +        public static let fallbackSerialNumber = "C02000000000"
++        // Values sent by iloader/isideload (nab138/isideload) for the Xcode client identity.
++        public static let defaultXcodeVersion  = "27.0 (27A5218g)"
          public static let userAgent      = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)"
      }
  
-@@ -126,7 +129,8 @@ public enum Constants {
+@@ -126,8 +131,10 @@ public enum Constants {
      }
  
      public enum Anisette {
 -        public static let defaultClientInfo     = AnisetteConstants.defaultClientInfo
-+        // "Mac OS X", not "macOS": GrandSlam answers a client info with "<macOS;" with HTTP 503.
-+        public static let defaultClientInfo     = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
-         public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent
+-        public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent
++        // Same client identity override iloader/isideload uses while anisette servers still
++        // advertise old "<macOS;" client infos (which GrandSlam answers with HTTP 503).
++        public static let defaultClientInfo     = "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
++        public static let defaultUserAgent      = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
  
          public enum URLs {
-@@ -170,6 +174,8 @@ public enum GrandSlamAuthErrorCodes {
+             public static let grandSlamLookup   = AnisetteConstants.URLs.grandSlamLookup
+@@ -170,6 +177,8 @@ public enum GrandSlamAuthErrorCodes {
      public static let tooManyCodesRequested               = -20102
      public static let tooManyAttempts                     = -21668
      public static let rateLimited                         = -22411
@@ -426,27 +440,38 @@ index ee092ad..51841c2 100644
          debugLog("[SideSign] removeAuthDevice GSA result: \(success)")
          return success
 diff --git a/Sources/DeveloperPortal/Authentication.swift b/Sources/DeveloperPortal/Authentication.swift
-index 0b8e0f2..1acf34b 100644
+index 0b8e0f2..7a0063d 100644
 --- a/Sources/DeveloperPortal/Authentication.swift
 +++ b/Sources/DeveloperPortal/Authentication.swift
-@@ -33,6 +33,7 @@ public extension DeveloperPortal {
+@@ -27,22 +27,19 @@ public extension DeveloperPortal {
+         debugLog("[SideSign] Starting authenticate...")
+         verboseLog("[SideSign] Authenticating Apple ID: \(sanitizedAppleID)")
+ 
++        // Same cpd fields iloader/isideload sends: Apple only needs the device id and ADI tokens
++        // here; extra cpd keys are unnecessary.
+         let clientDictionary: [String: any Sendable] = [
+             "bootstrap": true,
+             "icscrec": true,
              "pbe": false,
              "prkgen": true,
              "svct": customHeaders.grandSlam.service,
 +            "capp": customHeaders.grandSlam.clientAppName,
              "loc": anisetteData.locale,
-             "X-Apple-Locale": anisetteData.locale,
-             "X-Apple-I-MD": anisetteData.oneTimePassword,
-@@ -40,7 +41,7 @@ public extension DeveloperPortal {
+-            "X-Apple-Locale": anisetteData.locale,
+-            "X-Apple-I-MD": anisetteData.oneTimePassword,
+-            "X-Apple-I-MD-M": anisetteData.machineID,
              "X-Mme-Device-Id": anisetteData.deviceID,
-             "X-Apple-I-MD-LU": anisetteData.localUserID,
-             "X-Apple-I-MD-RINFO": anisetteData.routingInfo,
+-            "X-Apple-I-MD-LU": anisetteData.localUserID,
+-            "X-Apple-I-MD-RINFO": anisetteData.routingInfo,
 -            "X-Apple-I-SRL-NO": anisetteData.serialNumber,
-+            "X-Apple-I-SRL-NO": resolvedSerialNumber(from: anisetteData),
-             "X-Apple-I-Client-Time": anisetteData.clientTime,
-             "X-Apple-I-TimeZone": anisetteData.timeZone
+-            "X-Apple-I-Client-Time": anisetteData.clientTime,
+-            "X-Apple-I-TimeZone": anisetteData.timeZone
++            "X-Apple-I-MD": anisetteData.oneTimePassword,
++            "X-Apple-I-MD-M": anisetteData.machineID
          ]
-@@ -64,7 +65,7 @@ public extension DeveloperPortal {
+ 
+         guard let srpClient = SRPClient(),
+@@ -64,7 +61,7 @@ public extension DeveloperPortal {
          ]
  
          debugLog("[SideSign] Sending authentication 'init' request...")
@@ -455,7 +480,7 @@ index 0b8e0f2..1acf34b 100644
  
          guard let c = initResponse["c"] as? String,
                let salt = initResponse["s"] as? Data,
-@@ -127,7 +128,7 @@ public extension DeveloperPortal {
+@@ -127,7 +124,7 @@ public extension DeveloperPortal {
              "u": sanitizedAppleID
          ]
  
@@ -464,7 +489,7 @@ index 0b8e0f2..1acf34b 100644
          debugLog("[SideSign] SRP complete step finished.")
  
          guard let encryptedData = completeResponseDictionary["spd"] as? Data else {
-@@ -287,7 +288,7 @@ public extension DeveloperPortal {
+@@ -287,7 +284,7 @@ public extension DeveloperPortal {
              "u": dsid
          ]
  
@@ -473,16 +498,11 @@ index 0b8e0f2..1acf34b 100644
          let session = Session(
              dsid: dsid,
              authToken: fetchedToken.token,
-@@ -302,7 +303,17 @@ public extension DeveloperPortal {
+@@ -302,7 +299,12 @@ public extension DeveloperPortal {
          return AuthSession(account: account, session: session)
      }
  
 -    func sendAuthenticationRequest(parameters requestParameters: [String: any Sendable], anisetteData: AnisetteData) async throws -> [String: any Sendable] {
-+    private func resolvedSerialNumber(from anisetteData: AnisetteData) -> String {
-+        let trimmed = anisetteData.serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
-+        return (trimmed.isEmpty || trimmed == "0") ? Constants.GrandSlam.fallbackSerialNumber : trimmed
-+    }
-+
 +    private func resolvedClientInfo(from anisetteData: AnisetteData) -> String {
 +        // Since November 2026 GrandSlam answers "<macOS;...>" with HTTP 503 and takes the same Mac as "<Mac OS X;...>".
 +        anisetteData.clientInfo.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
@@ -492,7 +512,7 @@ index 0b8e0f2..1acf34b 100644
          let requestURL = Constants.URLs.grandSlamAuth
          let h = customHeaders
  
-@@ -317,13 +328,24 @@ public extension DeveloperPortal {
+@@ -317,11 +319,20 @@ public extension DeveloperPortal {
          request.httpMethod = "POST"
          request.httpBody = plistData
  
@@ -511,16 +531,12 @@ index 0b8e0f2..1acf34b 100644
 +            "X-Apple-Client-App-Name": h.grandSlam.clientAppName,
 +            "X-Apple-I-Client-Bundle-Id": h.grandSlam.clientBundleID,
 +            "X-Apple-App-Info": h.grandSlam.authApp,
-+            "X-Apple-I-SRL-NO": resolvedSerialNumber(from: anisetteData),
++            "X-Apple-I-SRL-NO": Constants.GrandSlam.fallbackSerialNumber,
++            "X-Xcode-Version": Constants.GrandSlam.defaultXcodeVersion,
              "Connection": "close"
          ]
-+        if let version = xcodeVersion?.trimmingCharacters(in: .whitespacesAndNewlines), !version.isEmpty {
-+            headers["X-Xcode-Version"] = version
-+        }
          headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
- 
-         if let allHeaders = request.allHTTPHeaderFields {
-@@ -341,6 +363,11 @@ public extension DeveloperPortal {
+@@ -341,6 +352,11 @@ public extension DeveloperPortal {
          let httpResponse = response as? HTTPURLResponse
          let statusCode = httpResponse?.statusCode ?? 0
  
@@ -532,7 +548,7 @@ index 0b8e0f2..1acf34b 100644
          guard !data.isEmpty else {
              debugLog("[SideSign] Auth endpoint returned 0 bytes (HTTP \(statusCode))")
              throw ServerError.badServerResponse(reason: "Auth endpoint returned empty response (0 bytes)", jsonPayload: "0 bytes")
-@@ -386,8 +413,8 @@ public extension DeveloperPortal {
+@@ -386,8 +402,8 @@ public extension DeveloperPortal {
          let timeToLive: TimeInterval?
      }
  
@@ -543,13 +559,14 @@ index 0b8e0f2..1acf34b 100644
  
          guard let encryptedToken = responseDictionary["et"] as? Data else {
              let payload = prettyJSONString(from: responseDictionary)
-@@ -906,15 +933,17 @@ public extension DeveloperPortal {
+@@ -906,15 +922,17 @@ public extension DeveloperPortal {
              "Content-Type": "application/x-plist",
              "User-Agent": h.developerServices.userAgent,
              "X-Apple-App-Info": h.grandSlam.authApp,
+-            "X-Xcode-Version": context.xcodeVersion,
 +            "X-Apple-Client-App-Name": h.grandSlam.clientAppName,
 +            "X-Apple-I-Client-Bundle-Id": h.grandSlam.clientBundleID,
-             "X-Xcode-Version": context.xcodeVersion,
++            "X-Xcode-Version": Constants.GrandSlam.defaultXcodeVersion,
              "X-Apple-Identity-Token": encodedIdentityToken,
              "X-Apple-I-MD": a.oneTimePassword,
              "X-Apple-I-MD-M": a.machineID,
@@ -559,7 +576,7 @@ index 0b8e0f2..1acf34b 100644
              "X-Apple-I-MD-LU": a.localUserID,
              "X-Apple-I-MD-RINFO": a.routingInfo,
 -            "X-Apple-I-SRL-NO": a.serialNumber,
-+            "X-Apple-I-SRL-NO": resolvedSerialNumber(from: a),
++            "X-Apple-I-SRL-NO": Constants.GrandSlam.fallbackSerialNumber,
              "X-Apple-I-Client-Time": a.clientTime,
              "X-Apple-Locale": a.locale,
              "X-Apple-I-TimeZone": a.timeZone,
