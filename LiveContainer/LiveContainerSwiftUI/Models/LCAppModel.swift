@@ -612,3 +612,7 @@ public class LCAppModel: NSObject, ObservableObject {
         toAppInfo.save()
     }
 }
+
+// Fork: upstream moved LCAppModel to NSObject; keep Identifiable conformance for SwiftUI
+// `.sheet(item:)` / ForEach usages (default ObjectIdentifier-based id).
+extension LCAppModel: Identifiable {}
