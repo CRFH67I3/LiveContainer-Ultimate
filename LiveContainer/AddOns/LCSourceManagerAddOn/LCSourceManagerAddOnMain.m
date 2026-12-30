@@ -11,6 +11,21 @@
 
 #import "LCSourceManagerAddOn-Swift.h"
 
+@implementation LCAddOnSharedUtilsBridge
+
++ (NSURL *)appGroupPath {
+    Class sharedUtils = NSClassFromString(@"LCSharedUtils");
+    SEL sel = NSSelectorFromString(@"appGroupPath");
+    if (!sharedUtils || ![sharedUtils respondsToSelector:sel]) {
+        return nil;
+    }
+    typedef NSURL *(*AppGroupPathFn)(id, SEL);
+    AppGroupPathFn fn = (AppGroupPathFn)[sharedUtils methodForSelector:sel];
+    return fn((id)sharedUtils, sel);
+}
+
+@end
+
 @interface NSUserDefaults(LC)
 + (NSString *)lcAppUrlScheme;
 @end

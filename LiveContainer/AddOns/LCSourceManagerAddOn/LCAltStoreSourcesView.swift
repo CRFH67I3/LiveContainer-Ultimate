@@ -480,7 +480,7 @@ private struct SharedSourcesDocument {
     }
 
     static var fileURL: URL? {
-        LCSharedUtils.appGroupPath()?
+        LCAddOnSharedUtilsBridge.appGroupPath()?
             .appendingPathComponent("LiveContainer", isDirectory: true)
             .appendingPathComponent("SharedSources.json")
     }
