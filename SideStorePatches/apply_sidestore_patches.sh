@@ -8,7 +8,8 @@ set -euo pipefail
 # (memory entitlements, Anisette v3 identifier encoding compatibility, database start
 # idempotency, tiered portal fallback, refresh-all deeplink, zh-Hans helpers + full
 # UI coverage, minimuxer pairing-file ambiguous-format auto-resolve, on-device
-# Anisette stale adi.pb self-heal, sidebar alert localization).
+# Anisette stale adi.pb self-heal, sidebar alert localization, and the BariStore
+# sign-in retry layer with GrandSlam client identity headers).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${1:-SideStore-patched}"
@@ -42,6 +43,10 @@ git -C "$TARGET_DIR/Dependencies/SideSign" apply "$SCRIPT_DIR/sidesign-752d1ef6-
 echo "==> Applying SideSign Anisette v3 identifier encoding compatibility patch (hex + Base64 fallback)"
 git -C "$TARGET_DIR/Dependencies/SideSign" apply --check "$SCRIPT_DIR/sidesign-752d1ef6-anisette-v3-identifier-encoding.patch"
 git -C "$TARGET_DIR/Dependencies/SideSign" apply "$SCRIPT_DIR/sidesign-752d1ef6-anisette-v3-identifier-encoding.patch"
+
+echo "==> Applying SideSign GrandSlam client identity + BariStore sign-in retry patch (-20970 / 503 / -29004)"
+git -C "$TARGET_DIR/Dependencies/SideSign" apply --check "$SCRIPT_DIR/sidesign-752d1ef6-grandslam-signin-retry.patch"
+git -C "$TARGET_DIR/Dependencies/SideSign" apply "$SCRIPT_DIR/sidesign-752d1ef6-grandslam-signin-retry.patch"
 
 ACTUAL_MINIMUXER="$(git -C "$TARGET_DIR/Dependencies/minimuxer" rev-parse HEAD)"
 echo "==> minimuxer HEAD: $ACTUAL_MINIMUXER"
@@ -109,6 +114,10 @@ git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-shared-sources-sync.p
 echo "==> Applying SideStore flat-source resilience patch (skip flat indexes silently, 30 s source timeout, clearer toast)"
 git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-452e5f97-flat-source-resilience.patch"
 git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-452e5f97-flat-source-resilience.patch"
+
+echo "==> Applying SideStore BariStore sign-in retry layer patch (-20970 / 503 / -29004)"
+git -C "$TARGET_DIR" apply --check "$SCRIPT_DIR/sidestore-a6cb0e7-signin-retry-layer.patch"
+git -C "$TARGET_DIR" apply "$SCRIPT_DIR/sidestore-a6cb0e7-signin-retry-layer.patch"
 
 echo "==> Verifying applied diffs"
 git -C "$TARGET_DIR/Dependencies/SideSign" diff --stat

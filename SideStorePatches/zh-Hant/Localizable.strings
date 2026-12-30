@@ -1370,3 +1370,7 @@
 "Your pledge is no longer active. Please renew it to continue using %@ normally." = "您的承諾已失效。請續訂以繼續正常使用 %@。";
 "An error occurred while using SideJIT: %@" = "使用 SideJIT 時發生錯誤：%@";
 "SideStore could not determine this device's UDID: %@\n\nPlease replace your pairing using iloader or idevice_pair." = "SideStore 無法判斷此裝置的 UDID：%@\n\n請使用 iloader 或 idevice_pair 重新產生配對。";
+"Sign In Again?" = "重新登入？";
+"The anisette server you signed in with (%@) is not working. SideStore can sign in again with your saved Apple ID through another server. Apple may ask for a verification code, and this can take a few minutes." = "您登入時使用的 Anisette 伺服器（%@）無法使用。SideStore 可以透過其他伺服器以您儲存的 Apple ID 重新登入。Apple 可能會要求驗證碼，這可能需要幾分鐘。";
+"Sign In Again" = "重新登入";
+"Attempt %d. This can take a few minutes." = "第 %d 次嘗試。這可能需要幾分鐘。";
