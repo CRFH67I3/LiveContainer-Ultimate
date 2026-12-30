@@ -3,27 +3,6 @@ import SafariServices
 import SwiftUI
 import UIKit
 
-class SearchContext: ObservableObject {
-    @Published var query: String = ""
-    @Published var debouncedQuery: String = ""
-    @Published var isTyping: Bool = false
-
-    private var cancellables = Set<AnyCancellable>()
-
-    init() {
-        $query
-            .debounce(for: .seconds(0.2), scheduler: DispatchQueue.main)
-            .sink { [weak self] value in
-                self?.isTyping = true
-                self?.debouncedQuery = value
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    self?.isTyping = false
-                }
-            }
-            .store(in: &cancellables)
-    }
-}
-
 // MARK: - Built-in theme host bridge (used by the optional LCAnimeTheme.dylib)
 
 @objc(LCBuiltInThemeHostBridge)
@@ -248,30 +227,8 @@ final class LCBuiltInThemeHostBridge: NSObject {
         guard let appModel = findAppModel(bundlePath: bundlePath, folderName: folderName, isShared: isShared) else {
             return false
         }
-        appModel.appInfo.isHidden = hidden
-        appModel.uiIsHidden = hidden
-        if hidden {
-            appModel.appInfo.isLocked = true
-            appModel.uiIsLocked = true
-        }
-        let sharedModel = DataManager.shared.model
-        let schemes = (appModel.appInfo.urlSchemes() as? [Any]) ?? []
-        if hidden {
-            sharedModel.apps.removeAll { $0 == appModel }
-            if !sharedModel.hiddenApps.contains(appModel) {
-                sharedModel.hiddenApps.append(appModel)
-            }
-            if !schemes.isEmpty {
-                UserDefaults.lcShared().mutableArrayValue(forKey: "LCGuestURLSchemes").removeObjects(in: schemes)
-            }
-        } else {
-            sharedModel.hiddenApps.removeAll { $0 == appModel }
-            if !sharedModel.apps.contains(appModel) {
-                sharedModel.apps.append(appModel)
-            }
-            if !schemes.isEmpty {
-                UserDefaults.lcShared().mutableArrayValue(forKey: "LCGuestURLSchemes").addObjects(from: schemes)
-            }
+        Task { @MainActor in
+            await appModel.setHidden(hidden)
         }
         return true
     }
@@ -839,19 +796,5 @@ final class LCAppListViewController: UIViewController, LCAppModelDelegate, UISea
 
     func closeNavigationView() {
         navigationController?.popToRootViewController(animated: true)
-    }
-
-    func changeAppVisibility(app: LCAppModel) {
-        let schemes = UserDefaults.lcShared().mutableArrayValue(forKey: "LCGuestURLSchemes")
-        let urls = app.appInfo.urlSchemes() as? [String] ?? []
-        if app.appInfo.isHidden {
-            sharedModel.apps.removeAll { $0 === app }
-            if !sharedModel.hiddenApps.contains(app) { sharedModel.hiddenApps.append(app) }
-            schemes.removeObjects(in: urls)
-        } else {
-            sharedModel.hiddenApps.removeAll { $0 === app }
-            if !sharedModel.apps.contains(app) { sharedModel.apps.append(app) }
-            schemes.addObjects(from: urls)
-        }
     }
 }

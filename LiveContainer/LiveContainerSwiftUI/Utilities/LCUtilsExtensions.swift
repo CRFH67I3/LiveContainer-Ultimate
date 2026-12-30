@@ -23,7 +23,7 @@ extension LCUtils {
                 return
             }
         }
-
+        
         // check if re-sign is needed
         // if signature is invalid, we need to re-sign. dylib and framework's main binary are supported
         let fileURLs : [URL]

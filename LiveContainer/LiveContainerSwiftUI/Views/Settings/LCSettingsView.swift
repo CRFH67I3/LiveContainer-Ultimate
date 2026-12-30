@@ -86,7 +86,7 @@ struct LCSettingsView: View {
     
     @State var store : Store = .Unknown
     
-    @AppStorage("LCLoadTweaksToSelf") var injectToLCItelf = false
+    @AppStorage("LCLoadTweaksToSelfv2") var injectToLCItelf = false
     @AppStorage(LCBuiltInModulesManager.animeThemeEnabledKey) var builtInAnimeThemeEnabled = true
     @AppStorage(LCBuiltInModulesManager.modHubEnabledKey) var builtInModHubEnabled = true
     @AppStorage("LCIgnoreJITOnLaunch") var ignoreJITOnLaunch = false
@@ -364,9 +364,18 @@ struct LCSettingsView: View {
                     } label: {
                         Text("lc.settings.selected32BitEmulator".loc)
                     }
+                    
+
+                    NavigationLink("lc.addOns.title".loc) {
+                        LCAddOnsView()
+                    }
+                    
                 }
                 
                 Section{
+                    NavigationLink("lc.addOns.tabs".loc) {
+                        LCTabManagementView()
+                    }
                     Stepper("lc.settings.iconColumns %lld".localizeWithFormat(iconColumns), value: $iconColumns, in: 3...(SharedModel.isPhone ? 6 : 10))
                         .disabled(!sharedModel.canEditAppGrid)
                     if #available(iOS 18.0, *) {
@@ -621,23 +630,23 @@ struct LCSettingsView: View {
             backgroundKeepAlive.ensureActiveIfEnabled()
             refreshPairingStatusAsync()
             if !isViewAppeared {
-                guard sharedModel.selectedTab == .settings, let link = sharedModel.deepLink else { return }
-                sharedModel.deepLink = nil
+                guard sharedModel.selectedTab == "settings", let link = sharedModel.settingsDeepLink else { return }
+                sharedModel.settingsDeepLink = nil
                 handleURL(url: link)
                 isViewAppeared = true
             }
         }
         .onChange(of: sharedModel.selectedTab) { newTab in
-            if newTab == .settings {
+            if newTab == "settings" {
                 refreshPairingStatusAsync()
             }
         }
         .onChange(of: JITEnabler) { _ in
             refreshPairingStatusAsync()
         }
-        .onChange(of: sharedModel.deepLink) { link in
-            guard sharedModel.selectedTab == .settings, let link else { return }
-            sharedModel.deepLink = nil
+        .onChange(of: sharedModel.settingsDeepLink) { link in
+            guard sharedModel.selectedTab == "settings", let link else { return }
+            sharedModel.settingsDeepLink = nil
             handleURL(url: link)
         }
     }

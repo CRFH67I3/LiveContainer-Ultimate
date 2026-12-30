@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Packages one LiveContainer 3.8.16 archive + patched SideStore 0.7.0 IPA into a final edition IPA.
+# Packages one LiveContainer 3.8.18 archive + patched SideStore 0.7.0 IPA into a final edition IPA.
 # Usage: package_edition.sh <edition> <archive_path> <sidestore_ipa> <output_ipa> <dylibify_bin> <lc_repo_dir>
 
 EDITION="$1"
@@ -41,13 +41,13 @@ if [ "$EDITION" = "performance" ]; then
   done
 fi
 
-# Stamp clear LCVersionInfo preserving 3.8.16 base provenance
+# Stamp clear LCVersionInfo preserving 3.8.18 base provenance
 GIT_SHORT="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
-VERSION_TAG="Release (3.8.16-${EDITION}/8db9124+${GIT_SHORT})"
+VERSION_TAG="Release (3.8.18-${EDITION}/527ea7ec+${GIT_SHORT})"
 /usr/libexec/PlistBuddy -c "Set :LCVersionInfo $VERSION_TAG" "$PLIST" 2>/dev/null || \
   /usr/libexec/PlistBuddy -c "Add :LCVersionInfo string $VERSION_TAG" "$PLIST"
 
-# Inject built-in SideStore Info.plist & Settings.bundle entries (matching official LiveContainer 3.8.16)
+# Inject built-in SideStore Info.plist & Settings.bundle entries (matching official LiveContainer 3.8.18)
 /usr/libexec/PlistBuddy -c 'Delete :ALTAppGroups' "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups array' "$PLIST"
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups:0 string group.com.SideStore.SideStore' "$PLIST"

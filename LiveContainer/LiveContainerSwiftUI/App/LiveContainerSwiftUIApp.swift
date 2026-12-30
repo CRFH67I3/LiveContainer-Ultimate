@@ -15,6 +15,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         LCBuiltInJITMultitaskIPC.startListening()
         LCSwitcherMultitaskIPC.startListening()
         LCBuiltInModulesManager.bootstrapIfBundled()
+        DataManager.shared.model.selectStartupTab()
         let fm = FileManager()
         var tempApps: [LCAppModel] = []
         var tempArm32EmuApps: [LCAppModel] = []
@@ -107,7 +108,9 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
                     continue
                 }
                 let folderName = tweakDir.hasSuffix(".disabled") ? String(tweakDir.dropLast(".disabled".count)) : tweakDir
-                tempTweakFolderNames.append(folderName)
+                if folderName.caseInsensitiveCompare(LCAddOn.folderName) != .orderedSame {
+                    tempTweakFolderNames.append(folderName)
+                }
             }
         } catch {
             NSLog("[LC] error:\(error)")

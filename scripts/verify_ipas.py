@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forensic automated verification of all LiveContainer 3.8.16 Ultimate IPA editions."""
+"""Forensic automated verification of all LiveContainer 3.8.18 Ultimate IPA editions."""
 
 import hashlib
 import os
@@ -34,10 +34,10 @@ def verify_ipa(path: str, edition: str) -> None:
         assert bad is None, f"Corrupt zip member: {bad}"
         names = set(z.namelist())
 
-        # 1. Verify main Info.plist (version 3.8.16, Bundle ID, Game Mode, ProMotion, URL schemes)
+        # 1. Verify main Info.plist (version 3.8.18, Bundle ID, Game Mode, ProMotion, URL schemes)
         info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
         assert info["CFBundleIdentifier"] == "com.kdt.livecontainer", f"Unexpected Bundle ID: {info['CFBundleIdentifier']}"
-        assert info["CFBundleShortVersionString"] == "3.8.16", f"Unexpected version: {info['CFBundleShortVersionString']}"
+        assert info["CFBundleShortVersionString"] == "3.8.18", f"Unexpected version: {info['CFBundleShortVersionString']}"
         assert info.get("LSSupportsGameMode") is True, "Missing LSSupportsGameMode=true"
         assert info.get("GCSupportsGameMode") is True, "Missing GCSupportsGameMode=true"
         assert info.get("LSApplicationCategoryType") == "public.app-category.games", "Wrong LSApplicationCategoryType"
@@ -69,6 +69,7 @@ def verify_ipa(path: str, edition: str) -> None:
         assert ss_ver.startswith("0.7.0") and ("a6cb0e7" in ss_ver or "452e5f97" in ss_ver), f"Unexpected embedded SideStore version: {ss_ver}"  # 452e5f97 label accepted until workflow MARKETING_VERSION can be updated (integration lacks workflows permission)
 
         # 4b. Verify Security.framework signer migration (3.8.15+, no legacy ZSign.dylib or OpenSSL.framework)
+        assert "Payload/LiveContainer.app/Frameworks/LCSourceManagerAddOn.dylib" in names, "Missing built-in LCSourceManagerAddOn.dylib (upstream add-on support)!"
         assert "Payload/LiveContainer.app/Frameworks/ZSign.dylib" not in names, "Legacy ZSign.dylib must stay removed (since 3.8.15)!"
         assert not any(n.startswith("Payload/LiveContainer.app/Frameworks/OpenSSL.framework/") for n in names), "Legacy OpenSSL.framework must stay removed (since 3.8.15)!"
 
