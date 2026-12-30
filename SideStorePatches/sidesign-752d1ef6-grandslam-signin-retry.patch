@@ -121,10 +121,10 @@ index 0000000..d3e1445
 +}
 diff --git a/Sources/Anisette/SignInFailover.swift b/Sources/Anisette/SignInFailover.swift
 new file mode 100644
-index 0000000..3f6f0ba
+index 0000000..9e429ea
 --- /dev/null
 +++ b/Sources/Anisette/SignInFailover.swift
-@@ -0,0 +1,254 @@
+@@ -0,0 +1,260 @@
 +//
 +//  SignInFailover.swift
 +//  SideSign
@@ -285,16 +285,21 @@ index 0000000..3f6f0ba
 +            guard mismatches < 2 * identitiesPerServer else { break }
 +            try Task.checkCancellation()
 +
-+            let serverClient: SignInClient
++            var advertisedServerClient: SignInClient?
 +            do {
-+                serverClient = try await advertised(server)
-+                if serverClient.usesAndroidADI {
-+                    throw AnisetteError.providerNotReady("\(server.host ?? "server") uses Apple's Android library, which Apple refuses")
++                let client = try await advertised(server)
++                if client.usesAndroidADI {
++                    debugLog("[SignInFailover] Skipping \(server.absoluteString): uses Apple's Android library, which Apple refuses")
++                    if number == 0 {
++                        lastError = AnisetteError.providerNotReady("\(server.host ?? "server") uses Apple's Android library, which Apple refuses")
++                    }
++                    continue
 +                }
++                advertisedServerClient = client
 +            } catch let error as AnisetteError {
 +                if case .badServerResponse = error {
 +                    // Servers that do not implement /v3/client_info still work with the iloader client identity.
-+                    serverClient = .currentMac
++                    advertisedServerClient = .currentMac
 +                } else {
 +                    debugLog("[SignInFailover] Skipping \(server.absoluteString): \(error.localizedDescription)")
 +                    if number == 0 { lastError = error }
@@ -306,6 +311,7 @@ index 0000000..3f6f0ba
 +                if number == 0 { lastError = error }
 +                continue
 +            }
++            guard let serverClient = advertisedServerClient else { continue }
 +
 +            var candidates = clients(serverClient)
 +            let savedClient = saved.flatMap { $0.server == server ? $0.client : nil }
