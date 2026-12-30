@@ -7,7 +7,7 @@
 
 @import Foundation;
 @import ObjectiveC;
-#import "../../LiveContainerSwiftUI/Utilities/LCUITweakHelper.h"
+#import "LCSourceManagerAddOn-Bridging-Header.h"
 
 #import "LCSourceManagerAddOn-Swift.h"
 
